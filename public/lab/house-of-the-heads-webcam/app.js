@@ -78,17 +78,22 @@ float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
   return mix(mix(mix(h3(i),h3(i+vec3(1.,0.,0.)),f.x),mix(h3(i+vec3(0.,1.,0.)),h3(i+vec3(1.,1.,0.)),f.x),f.y),
              mix(mix(h3(i+vec3(0.,0.,1.)),h3(i+vec3(1.,0.,1.)),f.x),mix(h3(i+vec3(0.,1.,1.)),h3(i+vec3(1.,1.,1.)),f.x),f.y),f.z);}
 float fbm(vec3 p){return vn(p)*.52+vn(p*2.03+7.1)*.26+vn(p*4.01+3.3)*.14+vn(p*8.1+1.7)*.08;}
+// Painted stone as it looks on the façade (refs/index.html): a pale, chalky off-white, smooth rather than speckled,
+// with grey grime packed into the hollows and under overhangs, faint runs below them, and edges rubbed lighter.
 vec3 stoneAlbedo(vec3 p,vec3 no,float cav){
-  float tone=fbm(p*.17),grain=vn(p*13.)*.55+vn(p*29.)*.45;
-  vec3 c=mix(vec3(.81,.785,.73),vec3(.71,.695,.655),smoothstep(.3,.72,tone))*(.95+.1*grain);
-  float streak=smoothstep(.42,.78,fbm(vec3(p.x*1.15,p.y*.085,p.z*1.15)+3.7));           // runs left by rain
-  float dirt=.95*smoothstep(.04,.75,cav)+.5*smoothstep(.1,-.8,no.y)+.28*streak*smoothstep(.95,-.1,no.y);
-  dirt=clamp(dirt*(.7+.6*fbm(p*.85+11.)),0.,1.);
-  c=mix(c,vec3(.31,.29,.27),dirt*.82);
-  return mix(c,vec3(.88,.865,.82),.5*smoothstep(.12,.85,-cav));}                             // worn, washed ridges
+  float tone=fbm(p*.13),fine=vn(p*21.)*.5+vn(p*47.)*.5,pore=smoothstep(.83,.9,vn(p*38.))*smoothstep(.35,.7,vn(p*3.1));
+  vec3 c=mix(vec3(.86,.845,.8),vec3(.78,.775,.75),smoothstep(.28,.75,tone))*(.975+.05*fine)*(1.-.1*pore);
+  float run=smoothstep(.5,.85,fbm(vec3(p.x*1.4,p.y*.07,p.z*1.4)+3.7));
+  float dirt=smoothstep(.02,.62,cav)*1.05+.38*smoothstep(.05,-.85,no.y)+.2*run*smoothstep(.9,-.2,no.y);
+  dirt=clamp(dirt*(.72+.56*fbm(p*.7+11.)),0.,1.);
+  c=mix(c,mix(vec3(.4,.39,.37),vec3(.3,.29,.27),smoothstep(.5,1.,dirt)),dirt*.85);
+  c=mix(c,vec3(.52,.55,.47),.1*smoothstep(.55,.8,fbm(p*.33+5.))*smoothstep(.2,-.6,no.y));   // a trace of green low down, out of the sun
+  return mix(c,vec3(.93,.92,.885),.55*smoothstep(.1,.8,-cav));}
+// daylight: warm where the sun reaches, cool in the shade, nothing shiny
+vec3 stoneGrade(float lit){return mix(vec3(.4,.43,.5),vec3(1.,.97,.9),lit);}
 vec3 stoneLight(vec3 n,float cav){
-  float ao=1.-.5*smoothstep(0.,1.,cav),sun=max(dot(n,L)*.72+.28,0.);
-  return mix(vec3(.31,.28,.26),vec3(.6,.63,.68),.5+.5*n.y)*ao+vec3(.64,.62,.58)*sun*sun*mix(1.,ao,.5);}
+  float ao=1.-.55*smoothstep(0.,1.,cav),sun=max(dot(n,L)*.7+.3,0.);
+  return stoneGrade(clamp(.25*(.5+.5*n.y)*ao+.85*sun*sun*mix(1.,ao,.6),0.,1.));}
 vec3 surface(vec3 n,vec3 no,float glaze,vec3 p,float cav){
   if(stone>.5)return stoneAlbedo(p,no,cav)*stoneLight(n,cav);
   float ao=1.-.36*smoothstep(0.,.95,cav);
@@ -105,7 +110,7 @@ void main(){vUv=uv;vP=position;vShade=aShade;vFace=abs(dot(normal,viewDir));vN0=
   vWp=(modelMatrix*vec4(position+d,1.)).xyz;
   gl_Position=projectionMatrix*modelViewMatrix*vec4(position+d,1.);}`;
 const FS=`
-uniform sampler2D map;uniform float relight;uniform float glaze;uniform float hasBack;uniform float nmap;uniform mat3 nMat;
+uniform sampler2D map;uniform sampler2D tStone;uniform float relight;uniform float glaze;uniform float hasBack;uniform float nmap;uniform mat3 nMat;
 varying vec2 vUv;varying vec3 vN;varying vec3 vN0;varying float vShade;varying float vSide;varying float vFace;varying vec3 vP;varying vec3 vWp;
 ${PORCELAIN}
 void main(){
@@ -122,9 +127,9 @@ void main(){
   vec3 front=t.rgb*mix(1.,d1/d0,relight);
   vec3 h=normalize(L+vec3(0.,0.,1.));
   front+=glaze*.5*pow(max(dot(n,h),0.),48.);
-  // stone: the photo's own light and shade stay (it is darkest in the hollows), its gloss and whiteness go
-  if(stone>.5){float lum=dot(t.rgb,vec3(.3,.6,.1)),pc=clamp((.62-lum)*2.2,-.6,1.);
-    front=stoneAlbedo(vP,n0,pc)*mix(.34,1.04,smoothstep(.2,.86,lum))*mix(1.,d1/d0,relight);}
+  // stone: the baked matt version of the photo (gloss painted out) gives the light and shade, its hollows hold the dirt
+  if(stone>.5){vec3 sm=texture2D(tStone,vUv).rgb;float pc=sm.g*2.-1.;
+    front=stoneAlbedo(vP,n0,pc)*stoneGrade(smoothstep(.32,.97,sm.r)*mix(1.,d1/d0,relight))*(1.-.42*smoothstep(.05,.85,pc));}
   // side wall: plain, lit by its own shape, darker towards the back
   vec3 side=surface(n,n0,0.,vP,0.)*mix(1.,.6,wall);
   // surface the photo only saw edge-on carries a smeared texture: show it plain instead
@@ -158,7 +163,7 @@ function initThree(){
   ren=new THREE.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:Q.has("src")});
   ren.setClearColor(BLUE,1);stage.appendChild(ren.domElement);fitRenderer();addEventListener("resize",fitRenderer);
   headMat=new THREE.ShaderMaterial({vertexShader:VS,fragmentShader:FS,side:THREE.DoubleSide,alphaToCoverage:true,
-    uniforms:{map:{value:null},hasBack:{value:0},nmap:{value:0},nMat:{value:new THREE.Matrix3()},tDisp:{value:dispTex},viewDir:{value:new THREE.Vector3(0,0,1)},relight:{value:look.relight},glaze:{value:look.glaze},stone:{value:0}}});
+    uniforms:{map:{value:null},tStone:{value:null},hasBack:{value:0},nmap:{value:0},nMat:{value:new THREE.Matrix3()},tDisp:{value:dispTex},viewDir:{value:new THREE.Vector3(0,0,1)},relight:{value:look.relight},glaze:{value:look.glaze},stone:{value:0}}});
   backMat=new THREE.ShaderMaterial({vertexShader:BACK_VS,fragmentShader:BACK_FS,side:THREE.DoubleSide,uniforms:{glaze:{value:look.glaze},stone:{value:0}}});
   backMesh=new THREE.Mesh(new THREE.BufferGeometry(),backMat);backMesh.matrixAutoUpdate=false;backMesh.frustumCulled=false;backMesh.visible=false;scene.add(backMesh);
 }
@@ -179,11 +184,13 @@ async function loadHead(h){
   if(cache.has(h.id))return cache.get(h.id);
   const p=(async()=>{
     const meta=await fetch(`heads/${h.id}.json`).then(r=>r.json());
-    const [buf,skin,tex,backBuf]=await Promise.all([
+    const [buf,skin,tex,backBuf,stoneTex]=await Promise.all([
       fetch(`heads/${h.id}.bin`).then(r=>r.arrayBuffer()),
       fetch(`heads/${h.id}.skin.bin`).then(r=>r.arrayBuffer()),
       new THREE.TextureLoader().loadAsync(`heads/${h.id}.webp`),
-      meta.back?fetch(`heads/${h.id}.back.bin`).then(r=>r.arrayBuffer()):null]);
+      meta.back?fetch(`heads/${h.id}.back.bin`).then(r=>r.arrayBuffer()):null,
+      meta.mode==="photo"?new THREE.TextureLoader().loadAsync(`heads/${h.id}.stone.webp`):null]);
+    if(stoneTex){stoneTex.colorSpace=THREE.NoColorSpace;stoneTex.anisotropy=4;}
     tex.colorSpace=meta.mode==="glb"?THREE.NoColorSpace:THREE.SRGBColorSpace;tex.anisotropy=4;
     const {nx,ny,wall:nw,rings:nr,seam}=meta,nv=nx*ny,wv=nw*nr,ns=seam.length;
     const grid=new Float32Array(buf,0,nv*3),wpos=new Float32Array(buf,nv*12,wv*3),wuv=new Float32Array(buf,nv*12+wv*12,nw*2);
@@ -227,14 +234,14 @@ async function loadHead(h){
       for(let i=0;i<B.nv;i++)for(let k=0;k<3;k++)bp[i*3+k]=q[i*4+k]*B.scale+B.min[k];
       back=new THREE.BufferGeometry();back.setAttribute("position",new THREE.BufferAttribute(bp,3));
       back.setAttribute("aNC",new THREE.BufferAttribute(nc,4,true));back.setIndex(new THREE.BufferAttribute(ix,1));}
-    return ready[h.id]={geo,tex,meta,back};
+    return ready[h.id]={geo,tex,meta,back,stoneTex};
   })();
   cache.set(h.id,p);return p;
 }
 let showing=-1;
 function useHead(i){   // point the one pair of meshes at head i; false while it is still loading
   const h=ready[HEADS[i].id];if(!h)return false;
-  const {geo,tex,meta,back}=h;
+  const {geo,tex,meta,back,stoneTex}=h;headMat.uniforms.tStone.value=stoneTex||tex;
   if(!headMesh){headMesh=new THREE.Mesh(geo,headMat);headMesh.matrixAutoUpdate=false;headMesh.frustumCulled=false;scene.add(headMesh);}
   headMesh.geometry=geo;headMat.uniforms.map.value=tex;headMeta=meta;headMat.uniforms.viewDir.value.fromArray(meta.view);
   backMesh.visible=!!back;if(back)backMesh.geometry=back;
@@ -417,8 +424,10 @@ function placeHead(){
   const sec=mode.layout==="sections",lean=sec?.25:1;   // inside a disc the bust fills it and barely drifts
   const bb=headMeta.bbox,bw=bb[1]-bb[0],bh=bb[3]-bb[2],S=sec?Math.min(.84*vH/bh,.8*vW/bw):Math.min(.8*vH/bh,.78*vW/bw)*look.size/1.08;
   mR.set(R[0],R[1],R[2],0,R[3],R[4],R[5],0,R[6],R[7],R[8],0,0,0,0,1);eul.setFromRotationMatrix(mR,"YXZ");
-  const full=headMeta.mode==="glb";   // a complete bust can turn as far as the wearer does; a photo relief has no back to show
-  eul.set(ease(eul.x+dbg.pitch/RAD2DEG,full?.8:.55),ease(eul.y+dbg.yaw/RAD2DEG,full?1.6:.8),ease(eul.z,.6),"YXZ");mR.makeRotationFromEuler(eul);
+  const full=headMeta.mode==="glb",pf=headMeta.profile||0;   // a photo relief has no back: it only turns as far as the photo can carry
+  let ex=ease(eul.x+dbg.pitch/RAD2DEG,full?.8:.5),ey=ease(eul.y+dbg.yaw/RAD2DEG,full?1.6:.52),ez=ease(eul.z,.6);
+  if(pf){const nod=ex;ex=ez*-.35*pf;ez=nod*pf;ey*=.7;}   // a head seen side-on nods in the plane of the picture
+  eul.set(ex,ey,ez,"YXZ");mR.makeRotationFromEuler(eul);
   mR.multiply(mRest);   // the wearer's turn on top of the pose the bust was sculpted in
   const e=mR.elements,s=S*(sec?1:follow.k),[px,py,pz]=HEAD_PIVOT;
   // where the pivot goes so that the resting bust is centred (a little above the picker)
