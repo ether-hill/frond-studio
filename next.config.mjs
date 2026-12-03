@@ -15,6 +15,12 @@ const nextConfig = {
       { source: '/work/biophilia-matters-design-and-creative-strategy', destination: '/projects/biophilia-matters', permanent: true },
     ];
   },
+  async rewrites() {
+    return [
+      // Standalone lab pieces are plain static pages under public/lab/<name>/.
+      { source: '/lab/house-of-the-heads-webcam', destination: '/lab/house-of-the-heads-webcam/index.html' },
+    ];
+  },
 };
 
 export default nextConfig;
