@@ -78,22 +78,13 @@ float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
   return mix(mix(mix(h3(i),h3(i+vec3(1.,0.,0.)),f.x),mix(h3(i+vec3(0.,1.,0.)),h3(i+vec3(1.,1.,0.)),f.x),f.y),
              mix(mix(h3(i+vec3(0.,0.,1.)),h3(i+vec3(1.,0.,1.)),f.x),mix(h3(i+vec3(0.,1.,1.)),h3(i+vec3(1.,1.,1.)),f.x),f.y),f.z);}
 float fbm(vec3 p){return vn(p)*.52+vn(p*2.03+7.1)*.26+vn(p*4.01+3.3)*.14+vn(p*8.1+1.7)*.08;}
-// Painted stone as it looks on the façade (refs/index.html): a pale, chalky off-white, smooth rather than speckled,
-// with grey grime packed into the hollows and under overhangs, faint runs below them, and edges rubbed lighter.
-vec3 stoneAlbedo(vec3 p,vec3 no,float cav){
-  float tone=fbm(p*.13),fine=vn(p*21.)*.5+vn(p*47.)*.5,pore=smoothstep(.83,.9,vn(p*38.))*smoothstep(.35,.7,vn(p*3.1));
-  vec3 c=mix(vec3(.86,.845,.8),vec3(.78,.775,.75),smoothstep(.28,.75,tone))*(.975+.05*fine)*(1.-.1*pore);
-  float run=smoothstep(.5,.85,fbm(vec3(p.x*1.4,p.y*.07,p.z*1.4)+3.7));
-  float dirt=smoothstep(.02,.62,cav)*1.05+.38*smoothstep(.05,-.85,no.y)+.2*run*smoothstep(.9,-.2,no.y);
-  dirt=clamp(dirt*(.72+.56*fbm(p*.7+11.)),0.,1.);
-  c=mix(c,mix(vec3(.4,.39,.37),vec3(.3,.29,.27),smoothstep(.5,1.,dirt)),dirt*.85);
-  c=mix(c,vec3(.52,.55,.47),.1*smoothstep(.55,.8,fbm(p*.33+5.))*smoothstep(.2,-.6,no.y));   // a trace of green low down, out of the sun
-  return mix(c,vec3(.93,.92,.885),.55*smoothstep(.1,.8,-cav));}
-// daylight: warm where the sun reaches, cool in the shade, nothing shiny
-vec3 stoneGrade(float lit){return mix(vec3(.4,.43,.5),vec3(1.,.97,.9),lit);}
-vec3 stoneLight(vec3 n,float cav){
-  float ao=1.-.55*smoothstep(0.,1.,cav),sun=max(dot(n,L)*.7+.3,0.);
-  return stoneGrade(clamp(.25*(.5+.5*n.y)*ao+.85*sun*sun*mix(1.,ao,.6),0.,1.));}
+// Painted stone as it looks on the façade (refs/index.html): smooth, cool chalky white in the light, soft neutral grey
+// in the shade, thin dark grime in the creases and a scatter of small flecks. tGrain is a tileable surface (stone_map.py).
+uniform sampler2D tGrain;
+vec3 stoneRamp(float l){vec3 c=mix(vec3(.17,.17,.17),vec3(.56,.56,.565),smoothstep(0.,.5,l));return mix(c,vec3(.925,.92,.9),smoothstep(.42,1.,l));}
+vec3 stoneAlbedo(vec3 p,vec3 no,float cav){vec3 g=texture2D(tGrain,p.xy*.085).rgb;
+  return vec3(1.)*(.93+.14*g.r)*(1.-.45*smoothstep(.15,.9,cav))*(1.-.5*g.b);}
+vec3 stoneLight(vec3 n,float cav){float sun=max(dot(n,L)*.7+.3,0.);return stoneRamp(clamp(.2+.8*sun*sun,0.,1.)*(1.-.4*smoothstep(0.,1.,cav)));}
 vec3 surface(vec3 n,vec3 no,float glaze,vec3 p,float cav){
   if(stone>.5)return stoneAlbedo(p,no,cav)*stoneLight(n,cav);
   float ao=1.-.36*smoothstep(0.,.95,cav);
@@ -127,9 +118,11 @@ void main(){
   vec3 front=t.rgb*mix(1.,d1/d0,relight);
   vec3 h=normalize(L+vec3(0.,0.,1.));
   front+=glaze*.5*pow(max(dot(n,h),0.),48.);
-  // stone: the baked matt version of the photo (gloss painted out) gives the light and shade, its hollows hold the dirt
-  if(stone>.5){vec3 sm=texture2D(tStone,vUv).rgb;float pc=sm.g*2.-1.;
-    front=stoneAlbedo(vP,n0,pc)*stoneGrade(smoothstep(.32,.97,sm.r)*mix(1.,d1/d0,relight))*(1.-.42*smoothstep(.05,.85,pc));}
+  // stone: the photo with its gloss glints painted out gives the light and shade (kept sharp); creases hold the grime
+  if(stone>.5){vec3 sm=texture2D(tStone,vUv).rgb,g=texture2D(tGrain,vP.xy*.085).rgb;
+    float l=pow(sm.r,1.3)*mix(1.,d1/d0,relight)*(.86+.28*g.g);
+    float grime=clamp(sm.g*(.9+1.6*g.b)+g.b*.55*(1.-l)+g.b*.22,0.,1.);
+    front=mix(stoneRamp(clamp(l,0.,1.))*(.9+.2*g.r),vec3(.15,.145,.135),grime*.78);}
   // side wall: plain, lit by its own shape, darker towards the back
   vec3 side=surface(n,n0,0.,vP,0.)*mix(1.,.6,wall);
   // surface the photo only saw edge-on carries a smeared texture: show it plain instead
@@ -157,14 +150,15 @@ void main(){vec3 n=normalize(vN);   // no flip for back faces: a thinned bust ha
   #include <colorspace_fragment>
 }`;
 let backMesh=null,backMat;
+const grainTex=new THREE.TextureLoader().load("heads/stone-grain.webp");grainTex.wrapS=grainTex.wrapT=THREE.RepeatWrapping;grainTex.colorSpace=THREE.NoColorSpace;grainTex.anisotropy=4;
 function initThree(){
   scene=new THREE.Scene();
   cam=new THREE.OrthographicCamera(0,1,1,0,-4000,4000);cam.position.z=1;
   ren=new THREE.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:Q.has("src")});
   ren.setClearColor(BLUE,1);stage.appendChild(ren.domElement);fitRenderer();addEventListener("resize",fitRenderer);
   headMat=new THREE.ShaderMaterial({vertexShader:VS,fragmentShader:FS,side:THREE.DoubleSide,alphaToCoverage:true,
-    uniforms:{map:{value:null},tStone:{value:null},hasBack:{value:0},nmap:{value:0},nMat:{value:new THREE.Matrix3()},tDisp:{value:dispTex},viewDir:{value:new THREE.Vector3(0,0,1)},relight:{value:look.relight},glaze:{value:look.glaze},stone:{value:0}}});
-  backMat=new THREE.ShaderMaterial({vertexShader:BACK_VS,fragmentShader:BACK_FS,side:THREE.DoubleSide,uniforms:{glaze:{value:look.glaze},stone:{value:0}}});
+    uniforms:{map:{value:null},tStone:{value:null},tGrain:{value:grainTex},hasBack:{value:0},nmap:{value:0},nMat:{value:new THREE.Matrix3()},tDisp:{value:dispTex},viewDir:{value:new THREE.Vector3(0,0,1)},relight:{value:look.relight},glaze:{value:look.glaze},stone:{value:0}}});
+  backMat=new THREE.ShaderMaterial({vertexShader:BACK_VS,fragmentShader:BACK_FS,side:THREE.DoubleSide,uniforms:{glaze:{value:look.glaze},stone:{value:0},tGrain:{value:grainTex}}});
   backMesh=new THREE.Mesh(new THREE.BufferGeometry(),backMat);backMesh.matrixAutoUpdate=false;backMesh.frustumCulled=false;backMesh.visible=false;scene.add(backMesh);
 }
 const calm=matchMedia("(prefers-reduced-motion: reduce)").matches;
