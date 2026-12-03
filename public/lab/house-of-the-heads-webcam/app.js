@@ -166,7 +166,7 @@ const calm=matchMedia("(prefers-reduced-motion: reduce)").matches;
 const discs=[];   // sectioned layout: {i: index into HEADS, el: section, cv: 2D canvas inside the blue disc, cx: its context}
 function fitRenderer(){
   let dpr=Math.min(devicePixelRatio,2);
-  if(mode.layout==="sections"&&discs.length){dpr=Math.min(2.6,dpr*1.3);/* the discs grow as they scroll, so draw them a little finer */vW=vH=Math.max(120,Math.round(discs[0].cv.clientWidth));
+  if(mode.layout==="sections"&&discs.length){dpr=Math.min(2,dpr*1.3);/* the discs grow as they scroll, so draw them a little finer */vW=vH=Math.max(120,Math.round(discs[0].cv.clientWidth));
     for(const d of discs){d.cv.width=d.cv.height=Math.round(vW*dpr);}}
   else{vW=innerWidth;vH=innerHeight;}
   ren.setPixelRatio(dpr);ren.setSize(vW,vH,false);
