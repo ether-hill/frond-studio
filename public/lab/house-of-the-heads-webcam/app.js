@@ -154,10 +154,11 @@ function initThree(){
   backMat=new THREE.ShaderMaterial({vertexShader:BACK_VS,fragmentShader:BACK_FS,side:THREE.DoubleSide,uniforms:{glaze:{value:look.glaze},stone:{value:0}}});
   backMesh=new THREE.Mesh(new THREE.BufferGeometry(),backMat);backMesh.matrixAutoUpdate=false;backMesh.frustumCulled=false;backMesh.visible=false;scene.add(backMesh);
 }
+const calm=matchMedia("(prefers-reduced-motion: reduce)").matches;
 const discs=[];   // sectioned layout: {i: index into HEADS, el: section, cv: 2D canvas inside the blue disc, cx: its context}
 function fitRenderer(){
-  const dpr=Math.min(devicePixelRatio,2);
-  if(mode.layout==="sections"&&discs.length){vW=vH=Math.max(120,Math.round(discs[0].cv.clientWidth));
+  let dpr=Math.min(devicePixelRatio,2);
+  if(mode.layout==="sections"&&discs.length){dpr=Math.min(2.6,dpr*1.3);/* the discs grow as they scroll, so draw them a little finer */vW=vH=Math.max(120,Math.round(discs[0].cv.clientWidth));
     for(const d of discs){d.cv.width=d.cv.height=Math.round(vW*dpr);}}
   else{vW=innerWidth;vH=innerHeight;}
   ren.setPixelRatio(dpr);ren.setSize(vW,vH,false);
@@ -442,8 +443,11 @@ function render(now){
   }
   if(mode.layout==="sections"){
     // every disc on screen gets its own bust, drawn one after another by the single renderer and copied across
+    // as on the museum's page, each disc grows from its own size to 1.6 times as it travels up the window
     const H=innerHeight;
-    for(const d of discs){const r=d.cv.getBoundingClientRect();if(r.bottom<0||r.top>H||!useHead(d.i))continue;
+    for(const d of discs){const w=d.wrap.getBoundingClientRect(),k=calm?1:1+.6*Math.min(1,Math.max(0,(H-w.top)/(H+w.height)));
+      if(k!==d.k){d.k=k;d.disc.style.transform=`scale(${k.toFixed(4)})`;}
+      const r=d.cv.getBoundingClientRect();if(r.bottom<0||r.top>H||!useHead(d.i))continue;
       applyLids();placeHead();ren.render(scene,cam);d.cx.drawImage(ren.domElement,0,0,d.cv.width,d.cv.height);}
   }else if(useHead(headIdx)){applyLids();placeHead();ren.render(scene,cam);}
 }
@@ -455,10 +459,10 @@ function initUI(){
     b.addEventListener("click",()=>showHead(i));picker.append(b);});
   // sectioned layout: name, text and a blue disc per head, alternating sides
   const secs=$("sections");
-  SECTION_ORDER.forEach(id=>{const i=HEADS.findIndex(h=>h.id===id),h=HEADS[i],el=document.createElement("section"),disc=document.createElement("div"),cv=document.createElement("canvas"),tx=document.createElement("div");
-    el.className="sec";disc.className="disc";tx.className="txt";cv.setAttribute("role","img");cv.setAttribute("aria-label",`${h.name}, following your face`);
+  SECTION_ORDER.forEach(id=>{const i=HEADS.findIndex(h=>h.id===id),h=HEADS[i],el=document.createElement("section"),wrap=document.createElement("div"),disc=document.createElement("div"),cv=document.createElement("canvas"),tx=document.createElement("div");
+    el.className="sec";wrap.className="disc-wrap";disc.className="disc";tx.className="txt";cv.setAttribute("role","img");cv.setAttribute("aria-label",`${h.name}, following your face`);
     const h2=document.createElement("h2"),g=document.createElement("p"),p=document.createElement("p");h2.textContent=h.name;g.className="greek";g.textContent=`(Greek: ${h.greek})`;p.textContent=h.text;
-    disc.append(cv);tx.append(h2,g,p);el.append(disc,tx);secs.append(el);discs.push({i,el,cv,cx:cv.getContext("2d")});});
+    disc.append(cv);wrap.append(disc);tx.append(h2,g,p);el.append(wrap,tx);secs.append(el);discs.push({i,el,wrap,disc,cv,k:1,cx:cv.getContext("2d")});});
   const selL=$("sel-layout"),selM=$("sel-mat");
   const apply=()=>{document.body.classList.toggle("sections",mode.layout==="sections");selL.value=mode.layout;selM.value=mode.mat;
     headMat.uniforms.stone.value=backMat.uniforms.stone.value=mode.mat==="stone"?1:0;fitRenderer();};

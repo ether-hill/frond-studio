@@ -29,19 +29,20 @@ body.running #opts{display:flex}
 @media (max-width:400px){#opts label{font-size:0;padding-left:5px}#opts select{font-size:16px}}
 
 /* sectioned layout: the six heads down a page, set out like the museum's own House with the Heads page */
-#sections{display:none;position:fixed;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#faf9f5;padding:88px 64px 96px;font-family:"Cormorant Garamond","Times New Roman",serif;color:#000}
+#sections{display:none;position:fixed;inset:0;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#faf9f5;padding:88px 64px 96px;font-family:"Cormorant Garamond","Times New Roman",serif;color:#000}
 body.running.sections #sections{display:block}
 body.running.sections #stage{visibility:hidden}
 .sec{max-width:1312px;margin:0 auto 16px;display:grid;grid-template-columns:1fr 1fr;align-items:center;column-gap:24px}
-.sec .disc{width:100%;max-width:640px;aspect-ratio:1;border-radius:50%;overflow:hidden;background:#a4bacd;justify-self:start}
+.sec .disc-wrap{width:100%;max-width:640px;aspect-ratio:1;justify-self:start}
+.sec .disc{width:100%;height:100%;border-radius:50%;overflow:hidden;background:#a4bacd;will-change:transform}
 .sec .disc canvas{display:block;width:100%;height:100%}
-.sec:nth-child(even) .disc{order:2;justify-self:end}
-.sec .txt{max-width:648px}
+.sec:nth-child(even) .disc-wrap{order:2;justify-self:end}
+.sec .txt{max-width:648px;position:relative;z-index:1}
 .sec h2{margin:0;font-weight:400;font-size:56px;line-height:1.1}
 .sec .greek{margin:0 0 8px;font-size:24px;line-height:1.3}
 .sec p{margin:0;font-weight:300;font-size:22.4px;line-height:1.5}
 .sec p.greek{font-weight:400}
-@media (max-width:860px){#sections{padding:76px 16px 72px}.sec{grid-template-columns:1fr;row-gap:20px;margin-bottom:56px}.sec:nth-child(even) .disc{order:0;justify-self:center}.sec .disc{justify-self:center;max-width:520px}
+@media (max-width:860px){#sections{padding:76px 16px 72px}.sec{grid-template-columns:1fr;row-gap:20px;margin-bottom:56px}.sec:nth-child(even) .disc-wrap{order:0;justify-self:center}.sec .disc-wrap{justify-self:center;max-width:320px}
   .sec h2{font-size:28px}.sec .greek{font-size:19px;margin-bottom:6px}.sec p{font-size:18px}}
 
 #tune{position:fixed;z-index:3;right:12px;top:64px;background:#fff;border-radius:12px;padding:12px 14px;display:grid;gap:8px;font-size:16px;width:270px}
