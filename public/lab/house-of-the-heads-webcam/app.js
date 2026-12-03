@@ -9,7 +9,15 @@ import { CANON_XYZ } from "./canonical-face-3d.js";
 // ============================================================================
 
 const Q=new URLSearchParams(location.search);
-const HEADS=[{id:"bacchus",name:"Bacchus"},{id:"ceres",name:"Ceres"},{id:"dianna",name:"Diana"},{id:"apollo",name:"Apollo"}];
+// Picker order. The texts are the museum's own, from embassyofthefreemind.com/house-with-the-heads.
+const HEADS=[
+ {id:"bacchus",name:"Bacchus",greek:"Dionysus",text:"is the god of wine, festivity, ecstasy, intoxication, and drunkenness. In ancient times, he taught people to cultivate fruit trees, particularly grapevines, thereby bringing civilization to humanity. He governs chaotic pleasure and even madness. He also symbolizes inspiration in art. He is considered the counterpart of Apollo, who represents reason and order."},
+ {id:"ceres",name:"Ceres",greek:"Demeter",text:"is the goddess of agriculture. She is also associated with fertility and motherhood. The sheaves of grain in her hair be seen as a symbol of potential and growth. A powerful, protective maternal force, she takes on the god of the underworld himself to get her daughter back, which, according to the myth, brought about the seasons."},
+ {id:"dianna",name:"Diana",greek:"Artemis",text:"is the goddess of hunting, wild nature, birth, and the moon. She is also the protector of chastity. She is complementary to her twin brother Apollo, who is associated with the sun. She is associated with boundaries, like the boundary between the material world and the underworld"},
+ {id:"mercury",name:"Mercury",greek:"Hermes",text:"is the god of trade, travellers, thieves, and profit. He is the messenger of the gods and, in that capacity, can go anywhere, from Mount Olympus to the underworld. Therefore, he also acts as a psychopomp, someone who guides newly deceased souls into the afterlife. Additionally, he is associated with eloquence."},
+ {id:"minerva",name:"Minerva",greek:"Pallas Athena",text:"is the symbol of the divine power of reason, the human spirit, and wisdom. She was also revered as the goddess of justice and law. Ingenuity is one of her other aspects; as such, she is the patron of crafts(wo)men and artists. She also governs battle strategy, where her wisdom can be applied in a cold, calculating way, leading soldiers to victory."},
+ {id:"apollo",name:"Apollo",greek:"Apollon",text:"is one of the most important gods in ancient Greece. He symbolizes beauty and order, perfection, harmony, balance, and reason. He is also the god of music and light, the sun. He is considered the epitome of male beauty and virtue. He is Diana's twin brother and is considered the counterpart to Bacchus, who represents intoxication and ecstasy."}];
+const SECTION_ORDER=["apollo","ceres","mercury","minerva","bacchus","dianna"];   // the order on the museum's page
 const NF=468,RAD2DEG=180/Math.PI;
 const $=id=>document.getElementById(id);
 const wcEl=$("webcam"),stage=$("stage"),statusEl=$("status"),introMsg=$("intro-msg"),btnStart=$("btn-start"),picker=$("picker"),statsEl=$("stats");
@@ -19,6 +27,10 @@ const SRC_MODE=Q.get("src");     // ?src=clip.mp4 drives the tracker from a vide
 let look={size:1.08,depth:1,relight:.6,glaze:.35,stab:.5,expr:1};
 try{Object.assign(look,JSON.parse(localStorage.getItem("hoh-look")||"{}"));}catch{}
 let headIdx=Math.max(0,HEADS.findIndex(h=>h.id===Q.get("head")));
+const saved=k=>{try{return localStorage.getItem(k);}catch{return null;}},save=(k,v)=>{try{localStorage.setItem(k,v);}catch{}};
+// layout: "pick" = one bust and a picker; "sections" = all six down a page, like the museum's own. material: porcelain or stone.
+const mode={layout:Q.get("layout")||saved("hoh-layout")||"pick",mat:Q.get("mat")||saved("hoh-mat")||"porcelain"};
+if(mode.layout!=="sections")mode.layout="pick";if(mode.mat!=="stone")mode.mat="porcelain";
 let cW=1280,cH=720,infW=960,infH=540;
 const infC=document.createElement("canvas"),infX=infC.getContext("2d");
 
@@ -54,22 +66,36 @@ function camMsg(e){
 // ============================================================================
 let scene,cam,ren,headMesh=null,headMat,headMeta=null;
 // One porcelain for everything that is not a photograph: the generated bust and the relief cut from it must match exactly.
+// "stone" swaps the glaze for the weathered, painted stone of the busts on the façade: matt, mottled, grainy, sooty underneath.
 const PORCELAIN=`const vec3 L=vec3(-.36,.48,.8);
-vec3 porcelain(vec3 n,float glaze){
+uniform float stone;
+float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+  return mix(mix(mix(h3(i),h3(i+vec3(1.,0.,0.)),f.x),mix(h3(i+vec3(0.,1.,0.)),h3(i+vec3(1.,1.,0.)),f.x),f.y),
+             mix(mix(h3(i+vec3(0.,0.,1.)),h3(i+vec3(1.,0.,1.)),f.x),mix(h3(i+vec3(0.,1.,1.)),h3(i+vec3(1.,1.,1.)),f.x),f.y),f.z);}
+vec3 stoneAlbedo(vec3 p){
+  float big=vn(p*.21)*.55+vn(p*.63)*.45,grain=vn(p*8.)*.45+vn(p*19.)*.55,pit=smoothstep(.8,.96,vn(p*4.3));
+  vec3 c=mix(vec3(.83,.8,.73),vec3(.66,.645,.6),smoothstep(.25,.8,big));
+  return c*(.88+.24*grain)*(1.-.2*pit);}
+vec3 stoneN(vec3 n,vec3 p){return normalize(n+.22*(vec3(vn(p*11.),vn(p*11.+31.7),vn(p*11.+67.3))-.5));}
+vec3 stoneLit(vec3 n,vec3 p){n=stoneN(n,p);
+  return stoneAlbedo(p)*(.4+.7*max(dot(n,L),0.))*mix(.66,1.04,smoothstep(-.75,.55,n.y));}
+vec3 porcelain(vec3 n,float glaze,vec3 p){
+  if(stone>.5)return stoneLit(n,p);
   vec3 c=vec3(.9,.9,.89)*(.56+.5*max(dot(n,L),0.))*(.86+.14*smoothstep(-.6,.5,n.y));
   return c+glaze*.5*pow(max(dot(n,normalize(L+vec3(0.,0.,1.))),0.),48.);}`;
 const VS=`
 attribute float aShade;attribute float aSide;attribute vec3 aLm;attribute vec4 aW;
 uniform sampler2D tDisp;uniform vec3 viewDir;
-varying vec2 vUv;varying vec3 vN;varying vec3 vN0;varying float vShade;varying float vSide;varying float vFace;
-void main(){vUv=uv;vShade=aShade;vFace=abs(dot(normal,viewDir));vN0=vec3(-normal.x,normal.y,normal.z);vN=normalize(mat3(modelMatrix)*normal);
+varying vec2 vUv;varying vec3 vN;varying vec3 vN0;varying float vShade;varying float vSide;varying float vFace;varying vec3 vP;
+void main(){vUv=uv;vP=position;vShade=aShade;vFace=abs(dot(normal,viewDir));vN0=vec3(-normal.x,normal.y,normal.z);vN=normalize(mat3(modelMatrix)*normal);
   // expression: each vertex rides up to three face landmarks, whose live offsets (cm, head frame) sit in a 512x1 float texture
   vec3 d=texelFetch(tDisp,ivec2(int(aLm.x),0),0).xyz*aW.x+texelFetch(tDisp,ivec2(int(aLm.y),0),0).xyz*aW.y+texelFetch(tDisp,ivec2(int(aLm.z),0),0).xyz*aW.z;
   vSide=aSide;
   gl_Position=projectionMatrix*modelViewMatrix*vec4(position+d,1.);}`;
 const FS=`
 uniform sampler2D map;uniform float relight;uniform float glaze;uniform float hasBack;uniform float nmap;uniform mat3 nMat;
-varying vec2 vUv;varying vec3 vN;varying vec3 vN0;varying float vShade;varying float vSide;varying float vFace;
+varying vec2 vUv;varying vec3 vN;varying vec3 vN0;varying float vShade;varying float vSide;varying float vFace;varying vec3 vP;
 ${PORCELAIN}
 void main(){
   vec4 t=texture2D(map,vUv);
@@ -85,13 +111,18 @@ void main(){
   vec3 front=t.rgb*mix(1.,d1/d0,relight);
   vec3 h=normalize(L+vec3(0.,0.,1.));
   front+=glaze*.5*pow(max(dot(n,h),0.),48.);
+  // stone: the photo's own light and shade stay (dirt sits in the hollows), its gloss and whiteness go
+  if(stone>.5){float lum=dot(t.rgb,vec3(.3,.6,.1));vec3 sn=stoneN(n,vP);
+    front=stoneAlbedo(vP)*mix(.3,1.06,smoothstep(.22,.86,lum))*mix(1.,(.62+.5*max(dot(sn,L),0.))/d0,relight)*mix(.8,1.03,smoothstep(-.75,.55,n.y));}
   // side wall: plain porcelain, lit by its own shape, darker towards the back
   vec3 side=vec3(.86,.86,.85)*(.5+.5*max(dot(n,L),0.))*mix(1.,.6,wall);
+  if(stone>.5)side=stoneLit(n,vP)*mix(1.,.6,wall);
   // surface the photo only saw edge-on carries a smeared texture: show it as plain porcelain instead
   vec3 plain=vec3(.9,.9,.89)*(.56+.5*max(dot(n,L),0.));
+  if(stone>.5)plain=stoneLit(n,vP);
   front=mix(front,plain,smoothstep(.42,.16,vFace)*(1.-cav));
   // relief cut from a generated bust: the texture is its normal map, lit exactly like the bust around it
-  if(nmap>.5)front=porcelain(normalize(nMat*(t.rgb*2.-1.)),glaze);
+  if(nmap>.5)front=porcelain(normalize(nMat*(t.rgb*2.-1.)),glaze,vP);
   vec3 c=mix(front,side,smoothstep(0.,.3,wall));
   // the strip between the lips has no area while the mouth is shut, so it can simply be dark
   c=mix(c,mix(vec3(.11,.1,.1),vec3(.025,.022,.022),smoothstep(1.,.55,abs(vSide))),cav);
@@ -103,11 +134,11 @@ const BLUE=0xa4bacd;   // the blue of the House with the Heads videos on the mus
 let vW=1,vH=1;
 // The back and sides of a head: a full 3D bust (generated from the same photo, fitted to the relief by tools/glb_fit.py),
 // drawn as plain glazed porcelain just behind the photographed front.
-const BACK_VS=`varying vec3 vN;void main(){vN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
-const BACK_FS=`uniform float glaze;varying vec3 vN;
+const BACK_VS=`varying vec3 vN;varying vec3 vP;void main(){vP=position;vN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
+const BACK_FS=`uniform float glaze;varying vec3 vN;varying vec3 vP;
 ${PORCELAIN}
-void main(){vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;
-  gl_FragColor=vec4(porcelain(n,glaze),1.);
+void main(){vec3 n=normalize(vN);   // no flip for back faces: a thinned bust has a few folded triangles whose normals are still right
+  gl_FragColor=vec4(porcelain(n,glaze,vP),1.);
   #include <colorspace_fragment>
 }`;
 let backMesh=null,backMat;
@@ -117,17 +148,22 @@ function initThree(){
   ren=new THREE.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:Q.has("src")});
   ren.setClearColor(BLUE,1);stage.appendChild(ren.domElement);fitRenderer();addEventListener("resize",fitRenderer);
   headMat=new THREE.ShaderMaterial({vertexShader:VS,fragmentShader:FS,side:THREE.DoubleSide,alphaToCoverage:true,
-    uniforms:{map:{value:null},hasBack:{value:0},nmap:{value:0},nMat:{value:new THREE.Matrix3()},tDisp:{value:dispTex},viewDir:{value:new THREE.Vector3(0,0,1)},relight:{value:look.relight},glaze:{value:look.glaze}}});
-  backMat=new THREE.ShaderMaterial({vertexShader:BACK_VS,fragmentShader:BACK_FS,side:THREE.DoubleSide,uniforms:{glaze:{value:look.glaze}}});
+    uniforms:{map:{value:null},hasBack:{value:0},nmap:{value:0},nMat:{value:new THREE.Matrix3()},tDisp:{value:dispTex},viewDir:{value:new THREE.Vector3(0,0,1)},relight:{value:look.relight},glaze:{value:look.glaze},stone:{value:0}}});
+  backMat=new THREE.ShaderMaterial({vertexShader:BACK_VS,fragmentShader:BACK_FS,side:THREE.DoubleSide,uniforms:{glaze:{value:look.glaze},stone:{value:0}}});
   backMesh=new THREE.Mesh(new THREE.BufferGeometry(),backMat);backMesh.matrixAutoUpdate=false;backMesh.frustumCulled=false;backMesh.visible=false;scene.add(backMesh);
 }
+const discs=[];   // sectioned layout: {i: index into HEADS, el: section, cv: 2D canvas inside the blue disc, cx: its context}
 function fitRenderer(){
-  vW=innerWidth;vH=innerHeight;ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.setSize(vW,vH,false);
+  const dpr=Math.min(devicePixelRatio,2);
+  if(mode.layout==="sections"&&discs.length){vW=vH=Math.max(120,Math.round(discs[0].cv.clientWidth));
+    for(const d of discs){d.cv.width=d.cv.height=Math.round(vW*dpr);}}
+  else{vW=innerWidth;vH=innerHeight;}
+  ren.setPixelRatio(dpr);ren.setSize(vW,vH,false);
   cam.right=vW;cam.top=vH;cam.updateProjectionMatrix();
 }
 
 // --- Heads: baked relief (grid of canonical-space points + side wall) ---
-const cache=new Map();
+const cache=new Map(),ready={};
 async function loadHead(h){
   if(cache.has(h.id))return cache.get(h.id);
   const p=(async()=>{
@@ -137,7 +173,7 @@ async function loadHead(h){
       fetch(`heads/${h.id}.skin.bin`).then(r=>r.arrayBuffer()),
       new THREE.TextureLoader().loadAsync(`heads/${h.id}.webp`),
       meta.back?fetch(`heads/${h.id}.back.bin`).then(r=>r.arrayBuffer()):null]);
-    tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;
+    tex.colorSpace=meta.mode==="glb"?THREE.NoColorSpace:THREE.SRGBColorSpace;tex.anisotropy=4;
     const {nx,ny,wall:nw,rings:nr,seam}=meta,nv=nx*ny,wv=nw*nr,ns=seam.length;
     const grid=new Float32Array(buf,0,nv*3),wpos=new Float32Array(buf,nv*12,wv*3),wuv=new Float32Array(buf,nv*12+wv*12,nw*2);
     const quad=new Uint8Array(buf,nv*12+wv*12+nw*8,(nx-1)*(ny-1));
@@ -168,22 +204,29 @@ async function loadHead(h){
     geo.setAttribute("aLm",new THREE.BufferAttribute(aLm,3));geo.setAttribute("aW",new THREE.BufferAttribute(aW,4,true));
     geo.setAttribute("aShade",new THREE.BufferAttribute(shade,1));geo.setAttribute("aSide",new THREE.BufferAttribute(side,1));geo.setIndex(idx);geo.computeVertexNormals();
     let back=null;
-    if(backBuf){const {nv:bn,ni,wide}=meta.back;back=new THREE.BufferGeometry();
+    if(backBuf){const {nv:bn,ni,wide}=meta.back;/* positions | indices | optional baked normals */back=new THREE.BufferGeometry();
       back.setAttribute("position",new THREE.BufferAttribute(new Float32Array(backBuf,0,bn*3),3));
-      back.setIndex(new THREE.BufferAttribute(wide?new Uint32Array(backBuf,bn*12,ni):new Uint16Array(backBuf,bn*12,ni),1));back.computeVertexNormals();}
-    return {geo,tex,meta,back};
+      back.setIndex(new THREE.BufferAttribute(wide?new Uint32Array(backBuf,bn*12,ni):new Uint16Array(backBuf,bn*12,ni),1));
+      if(meta.back.nrm)back.setAttribute("normal",new THREE.BufferAttribute(new Int8Array(backBuf,bn*12+ni*(wide?4:2),bn*3),3,true));else back.computeVertexNormals();}
+    return ready[h.id]={geo,tex,meta,back};
   })();
   cache.set(h.id,p);return p;
 }
 let showing=-1;
+function useHead(i){   // point the one pair of meshes at head i; false while it is still loading
+  const h=ready[HEADS[i].id];if(!h)return false;
+  const {geo,tex,meta,back}=h;
+  if(!headMesh){headMesh=new THREE.Mesh(geo,headMat);headMesh.matrixAutoUpdate=false;headMesh.frustumCulled=false;scene.add(headMesh);}
+  headMesh.geometry=geo;headMat.uniforms.map.value=tex;headMeta=meta;headMat.uniforms.viewDir.value.fromArray(meta.view);
+  backMesh.visible=!!back;if(back)backMesh.geometry=back;
+  const glb=meta.mode==="glb";headMat.uniforms.hasBack.value=back&&!glb?1:0;headMat.uniforms.nmap.value=glb?1:0;
+  if(meta.rest){const r=meta.rest;mRest.set(r[0],r[1],r[2],0,r[3],r[4],r[5],0,r[6],r[7],r[8],0,0,0,0,1);}else mRest.identity();
+  return true;
+}
 async function showHead(i){
   headIdx=i;for(const b of picker.children)b.setAttribute("aria-pressed",String(+b.dataset.i===i));
-  const {geo,tex,meta,back}=await loadHead(HEADS[i]);if(headIdx!==i)return;
-  if(!headMesh){headMesh=new THREE.Mesh(geo,headMat);headMesh.matrixAutoUpdate=false;headMesh.frustumCulled=false;scene.add(headMesh);}
-  headMesh.geometry=geo;headMat.uniforms.map.value=tex;headMeta=meta;headMat.uniforms.viewDir.value.fromArray(meta.view);showing=i;
-  backMesh.visible=!!back;if(back)backMesh.geometry=back;
-  const glb=meta.mode==="glb";headMat.uniforms.hasBack.value=back&&!glb?1:0;headMat.uniforms.nmap.value=glb?1:0;tex.colorSpace=glb?THREE.NoColorSpace:THREE.SRGBColorSpace;tex.needsUpdate=true;
-  if(meta.rest){const r=meta.rest;mRest.set(r[0],r[1],r[2],0,r[3],r[4],r[5],0,r[6],r[7],r[8],0,0,0,0,1);}else mRest.identity();
+  await loadHead(HEADS[i]);if(headIdx!==i)return;
+  useHead(i);showing=i;
   for(const h of HEADS)loadHead(h);   // warm the others so switching is instant
 }
 
@@ -319,39 +362,47 @@ function updateExpression(lm,dt,shapes){
       if(y<ymid-.02)fx[i*3+1]-=dbg.jaw*(x<1?1-x*x*x:0);}}
   const ay=Math.abs(pose.yaw),fade=look.expr*(1-Math.min(1,Math.max(0,(ay-40)/25)));   // landmarks get unreliable on a far turn
   for(let i=0;i<NF;i++){const g=lmGain[i]*fade;dispData[i*4]=fx[i*3]*g;dispData[i*4+1]=fx[i*3+1]*g;dispData[i*4+2]=fx[i*3+2]*g*.5;}
-  const B=headMeta?.lm3;
-  if(B){
+  {
     // lips: the statue's lips are set as far apart as the wearer's really are, whatever either mouth did at rest
     for(let k=1;k<LIP_UP.length-1;k++){const u=LIP_UP[k],l=LIP_LO[k];
       const user=Math.min(0,(CANON_XYZ[l*3+1]+resBase[l*3+1]+fx[l*3+1])-(CANON_XYZ[u*3+1]+resBase[u*3+1]+fx[u*3+1])+.12);   // about a millimetre of tracker slack counts as shut
       const mine=dispData[l*4+1]-dispData[u*4+1],e=(user-mine)*Math.min(1,fade);   // the seam starts shut, so the offsets alone are the opening
       dispData[l*4+1]+=e*.6;dispData[u*4+1]-=e*.4;}
-    // eyelids: the tracker's own blink score closes the statue's lids over its own, larger eye opening
     EYES.forEach((eye,n)=>{const raw=dbg.blink||score[eye.shape]||0,c=Math.min(1,Math.max(0,(raw-.14)/.42));
-      blink[n]+=(c-blink[n])*Math.min(1,dt*30);const b=blink[n]*Math.min(1,fade);if(b<.01)return;
-      for(let k=0;k<eye.up.length;k++){const u=eye.up[k],l=eye.lo[k];
-        for(let a=0;a<3;a++){const shut=(B[l*3+a]-B[u*3+a])*.96+dispData[l*4+a];dispData[u*4+a]+=(shut-dispData[u*4+a])*b;}}});
+      blink[n]+=(c-blink[n])*Math.min(1,dt*30);blinkNow[n]=blink[n]*Math.min(1,fade);});
   }
+  dispBase.set(dispData);
+}
+// eyelids: the tracker's own blink score closes each statue's lids over its own, larger eye opening
+const dispBase=new Float32Array(512*4),blinkNow=[0,0];
+function applyLids(){
+  dispData.set(dispBase);const B=headMeta?.lm3;
+  if(B)EYES.forEach((eye,n)=>{const b=blinkNow[n];if(b<.01)return;
+    for(let k=0;k<eye.up.length;k++){const u=eye.up[k],l=eye.lo[k];
+      for(let a=0;a<3;a++){const shut=(B[l*3+a]-B[u*3+a])*.96+dispData[l*4+a];dispData[u*4+a]+=(shut-dispData[u*4+a])*b;}}});
   dispTex.needsUpdate=true;
 }
-function relaxExpression(dt){const k=Math.max(0,1-dt*6);for(let i=0;i<NF*4;i++)dispData[i]*=k;dispTex.needsUpdate=true;}
+function relaxExpression(dt){const k=Math.max(0,1-dt*6);for(let i=0;i<NF*4;i++)dispBase[i]*=k;blinkNow[0]*=k;blinkNow[1]*=k;}
 
 // The bust sits in the middle of the blue and turns with the wearer; it leans a little towards where they are in the
 // camera picture. Screen = mirror * (S R (v - pivot)) + centre. Turns are eased towards a limit: one photo holds no back.
 const mRest=new THREE.Matrix4(),mPose=new THREE.Matrix4(),mLocal=new THREE.Matrix4(),mR=new THREE.Matrix4(),eul=new THREE.Euler(),dbg={yaw:0,pitch:0,jaw:0,blink:0};
 const HEAD_PIVOT=[0,-1,-4],follow={x:0,y:0,k:1};
 const ease=(a,lim)=>lim*Math.tanh(a/lim);
-function placeHead(tracked,dt){
-  const bb=headMeta.bbox,bw=bb[1]-bb[0],bh=bb[3]-bb[2],S=Math.min(.8*vH/bh,.78*vW/bw)*look.size/1.08;
+function updateFollow(tracked,dt){
   let fx_=0,fy_=0,fk=1;
   if(tracked){fx_=((cW-fitT[0])/cW-.5)*.3;fy_=(fitT[1]/cH-.5)*.22;fk=Math.min(1.12,Math.max(.9,Math.pow(fitS*15.5/Math.min(cW,cH)/.3,.25)));}
   const a=Math.min(1,dt*6);follow.x+=(fx_-follow.x)*a;follow.y+=(fy_-follow.y)*a;follow.k+=(fk-follow.k)*a;
+}
+function placeHead(){
+  const sec=mode.layout==="sections",lean=sec?.25:1;   // inside a disc the bust fills it and barely drifts
+  const bb=headMeta.bbox,bw=bb[1]-bb[0],bh=bb[3]-bb[2],S=sec?Math.min(.84*vH/bh,.8*vW/bw):Math.min(.8*vH/bh,.78*vW/bw)*look.size/1.08;
   mR.set(R[0],R[1],R[2],0,R[3],R[4],R[5],0,R[6],R[7],R[8],0,0,0,0,1);eul.setFromRotationMatrix(mR,"YXZ");
   eul.set(ease(eul.x+dbg.pitch/RAD2DEG,.55),ease(eul.y+dbg.yaw/RAD2DEG,.8),ease(eul.z,.6),"YXZ");mR.makeRotationFromEuler(eul);
   mR.multiply(mRest);   // the wearer's turn on top of the pose the bust was sculpted in
-  const e=mR.elements,s=S*follow.k,[px,py,pz]=HEAD_PIVOT;
+  const e=mR.elements,s=S*(sec?1:follow.k),[px,py,pz]=HEAD_PIVOT;
   // where the pivot goes so that the resting bust is centred (a little above the picker)
-  const cx=vW/2+follow.x*vW+s*((bb[0]+bb[1])/2-px),cy=vH/2+Math.min(40,vH*.05)+follow.y*vH-s*((bb[2]+bb[3])/2-py);
+  const cx=vW/2+lean*follow.x*vW+s*((bb[0]+bb[1])/2-px),cy=vH/2+(sec?-vH*.03:Math.min(40,vH*.05))+lean*follow.y*vH-s*((bb[2]+bb[3])/2-py);
   mPose.set(-s*e[0],-s*e[4],-s*e[8],cx, s*e[1],s*e[5],s*e[9],cy, s*e[2],s*e[6],s*e[10],0, 0,0,0,1);
   const kz=look.depth;
   mLocal.set(1,0,0,-px, 0,1,0,-py, 0,0,kz,-kz*pz, 0,0,0,1);
@@ -371,23 +422,28 @@ function render(now){
   frames++;if(now-lastPerf>=1000){fps=frames;frames=0;lastPerf=now;if(statsEl.offsetParent)statsEl.textContent=`fps ${fps}  yaw ${pose.yaw.toFixed(0)}  pitch ${pose.pitch.toFixed(0)}  roll ${pose.roll.toFixed(0)}`;}
   infX.drawImage(wcEl,0,0,infW,infH);
   const res=faceLM.detectForVideo(infC,now);
-  if(!headMesh||showing<0)return;
+  if(showing<0)return;
   if(res.faceLandmarks?.length){
     noFace=0;
     const L=res.faceLandmarks[0];for(let i=0;i<NF;i++){rawLM[i*3]=L[i].x;rawLM[i*3+1]=L[i].y;rawLM[i*3+2]=L[i].z;}
     if(res.facialTransformationMatrixes?.length){const m=res.facialTransformationMatrixes[0].data;
       rawR[0]=m[0];rawR[1]=m[4];rawR[2]=m[8];rawR[3]=m[1];rawR[4]=m[5];rawR[5]=m[9];rawR[6]=m[2];rawR[7]=m[6];rawR[8]=m[10];
       orthonormalize(rFilter.step(rawR,dt));}
-    refineR(rawLM);updateExpression(rawLM,dt,res.faceBlendshapes?.[0]?.categories);stabilise(dt);pose=euler();placeHead(true,dt);tracking=true;
+    refineR(rawLM);updateExpression(rawLM,dt,res.faceBlendshapes?.[0]?.categories);stabilise(dt);pose=euler();updateFollow(true,dt);tracking=true;
     if(statusEl.dataset.k==="noface"){statusEl.textContent="";statusEl.dataset.k="";}
   }else{
     // nobody in front of the camera: the bust eases back to rest and waits
     if(++noFace>8){if(tracking){rFilter.reset();poseFilter.reset();rotFilter.reset();exprFilter.reset();hold.init=false;tracking=false;}
       relaxPose(dt);relaxExpression(dt);pose=euler();
       if(noFace>60&&!statusEl.textContent){statusEl.textContent="Bring your face in front of the camera";statusEl.dataset.k="noface";}}
-    placeHead(false,dt);
+    updateFollow(false,dt);
   }
-  ren.render(scene,cam);
+  if(mode.layout==="sections"){
+    // every disc on screen gets its own bust, drawn one after another by the single renderer and copied across
+    const H=innerHeight;
+    for(const d of discs){const r=d.cv.getBoundingClientRect();if(r.bottom<0||r.top>H||!useHead(d.i))continue;
+      applyLids();placeHead();ren.render(scene,cam);d.cx.drawImage(ren.domElement,0,0,d.cv.width,d.cv.height);}
+  }else if(useHead(headIdx)){applyLids();placeHead();ren.render(scene,cam);}
 }
 
 // --- UI ---
@@ -395,7 +451,19 @@ function initUI(){
   HEADS.forEach((h,i)=>{const b=document.createElement("button");b.dataset.i=i;b.type="button";b.setAttribute("aria-pressed","false");
     const im=document.createElement("span");im.className="im";im.style.backgroundImage=`url(heads/${h.id}.thumb.webp)`;b.append(im,h.name);
     b.addEventListener("click",()=>showHead(i));picker.append(b);});
-  addEventListener("keydown",e=>{if(e.key==="ArrowRight")showHead((headIdx+1)%HEADS.length);if(e.key==="ArrowLeft")showHead((headIdx+HEADS.length-1)%HEADS.length);});
+  // sectioned layout: name, text and a blue disc per head, alternating sides
+  const secs=$("sections");
+  SECTION_ORDER.forEach(id=>{const i=HEADS.findIndex(h=>h.id===id),h=HEADS[i],el=document.createElement("section"),disc=document.createElement("div"),cv=document.createElement("canvas"),tx=document.createElement("div");
+    el.className="sec";disc.className="disc";tx.className="txt";cv.setAttribute("role","img");cv.setAttribute("aria-label",`${h.name}, following your face`);
+    const h2=document.createElement("h2"),g=document.createElement("p"),p=document.createElement("p");h2.textContent=h.name;g.className="greek";g.textContent=`(Greek: ${h.greek})`;p.textContent=h.text;
+    disc.append(cv);tx.append(h2,g,p);el.append(disc,tx);secs.append(el);discs.push({i,el,cv,cx:cv.getContext("2d")});});
+  const selL=$("sel-layout"),selM=$("sel-mat");
+  const apply=()=>{document.body.classList.toggle("sections",mode.layout==="sections");selL.value=mode.layout;selM.value=mode.mat;
+    headMat.uniforms.stone.value=backMat.uniforms.stone.value=mode.mat==="stone"?1:0;fitRenderer();};
+  selL.addEventListener("change",()=>{mode.layout=selL.value;save("hoh-layout",mode.layout);apply();});
+  selM.addEventListener("change",()=>{mode.mat=selM.value;save("hoh-mat",mode.mat);apply();});
+  apply();
+  addEventListener("keydown",e=>{if(mode.layout==="sections")return;if(e.key==="ArrowRight")showHead((headIdx+1)%HEADS.length);if(e.key==="ArrowLeft")showHead((headIdx+HEADS.length-1)%HEADS.length);});
   if(Q.has("tune")){
     $("tune").hidden=false;
     for(const[id,key]of[["size","size"],["depth","depth"],["relight","relight"],["glaze","glaze"],["stab","stab"],["expr","expr"]]){
