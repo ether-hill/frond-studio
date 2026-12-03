@@ -160,10 +160,10 @@ td.err{color:var(--muted);font-size:12px}
 .chart svg{display:block;width:100%;height:auto}
 .chart text{font-size:11px;fill:var(--muted);font-family:inherit}
 #tip{position:fixed;pointer-events:none;background:#151515;color:#fff;font-size:12.5px;padding:5px 8px;border-radius:6px;z-index:30;display:none;white-space:nowrap}
-#adBox{background:#fff;border-radius:9px;padding:10px;margin-top:10px}
-#adBox p,#adDone p{margin:0}
-#adDone{background:#fff;border-radius:9px;padding:10px;margin-top:4px}
-#adBox{margin-top:4px !important}
+#findBox{background:#fff;border-radius:9px;padding:10px;margin-top:10px}
+#findBox p,#findDone p{margin:0}
+#findDone{background:#fff;border-radius:9px;padding:10px;margin-top:4px}
+#findBox{margin-top:4px !important}
 
 /* how-to */
 #tour{position:fixed;inset:0;background:rgba(20,20,18,.55);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
@@ -348,30 +348,30 @@ td.err{color:var(--muted);font-size:12px}
   <div class="panel" id="tab-measure">
     <div class="card">
       <h2>Find spores automatically</h2>
-      <div id="adBox" class="hidden">
-        <p id="adMsg"></p>
-        <div class="stack" style="margin-top:8px"><button id="adAdd" class="full">Add spores</button><button class="ghost full hidden" id="adAll">Include the ones left out</button><button class="quiet" id="adDiscard">Cancel</button></div>
+      <div id="findBox" class="hidden">
+        <p id="findMsg"></p>
+        <div class="stack" style="margin-top:8px"><button id="findAdd" class="full">Add spores</button><button class="ghost full hidden" id="findAll">Include the ones left out</button><button class="quiet" id="findDiscard">Cancel</button></div>
       </div>
-      <div id="adDone" class="hidden">
-        <p id="adDoneMsg"></p>
-        <button id="adOthers" class="full hidden" style="margin-top:8px"></button>
+      <div id="findDone" class="hidden">
+        <p id="findDoneMsg"></p>
+        <button id="findOthers" class="full hidden" style="margin-top:8px"></button>
       </div>
       <button id="btnDetect" class="full" style="margin-top:10px">Find spores</button>
       <details>
         <summary>Detection settings</summary>
-        <label for="adMode">Spores against the background look</label>
-        <select id="adMode">
+        <label for="findMode">Spores against the background look</label>
+        <select id="findMode">
           <option value="darker">Darker or coloured</option>
           <option value="lighter">Lighter</option>
           <option value="either">Any difference</option>
         </select>
-        <label for="adOutline">Outline to measure</label>
-        <select id="adOutline">
+        <label for="findOutline">Outline to measure</label>
+        <select id="findOutline">
           <option value="outer">Outer edge, snapped</option>
           <option value="smooth">Smooth fit, ignores warts and apiculus</option>
         </select>
-        <label for="adSens">Sensitivity</label>
-        <input id="adSens" type="range" min="0" max="100" value="50">
+        <label for="findSens">Sensitivity</label>
+        <input id="findSens" type="range" min="0" max="100" value="50">
         <label class="check"><input type="checkbox" id="snapChk" checked>Snap lines to the spore edge (sub-pixel)</label>
       </details>
     </div>
@@ -1315,7 +1315,7 @@ function refineSeg(img, a, b) {
   const L = dist(a, b); if (L < 5) return null;
   const g = gray(img), ux = (b.x - a.x) / L, uy = (b.y - a.y) / L, nx = -uy, ny = ux;
   const win = Math.max(3, Math.min(L * 0.15, 25));
-  const mode = $('adMode').value, pol = mode === 'darker' ? 1 : mode === 'lighter' ? -1 : 0;
+  const mode = $('findMode').value, pol = mode === 'darker' ? 1 : mode === 'lighter' ? -1 : 0;
   const res = [];
   for (const k of [-2, -1, 0, 1, 2]) {
     const o = k * Math.min(1, L * 0.02);
@@ -1545,9 +1545,9 @@ $('btnFit').onclick = fit; $('btn1').onclick = actual;
    either its outer extent along and across its main axis (later snapped to the edge), or a smooth
    ellipse fitted to its shape, which is not pulled out by warts or an apiculus. */
 const AD = { cache: null, timer: 0 };
-$('adMode').value = store.get('sporemeter.admode', 'darker');
-$('adSens').value = store.get('sporemeter.adsens', 50);
-$('adOutline').value = store.get('sporemeter.adoutline', 'outer');
+$('findMode').value = store.get('sporemeter.admode', 'darker');
+$('findSens').value = store.get('sporemeter.adsens', 50);
+$('findOutline').value = store.get('sporemeter.adoutline', 'outer');
 function integral(src, w, h, mask) {
   const W1 = w + 1, I = new Float64Array(W1 * (h + 1)), C = mask ? new Float64Array(W1 * (h + 1)) : null;
   for (let y = 0; y < h; y++) {
@@ -1682,8 +1682,8 @@ function detect(img) {
     const r = Math.max(8, Math.round(Math.max(w, h) / 10));
     AD.cache = { img, w, h, R, G, B, r, plain: [blur(R, w, h, r, null), blur(G, w, h, r, null), blur(B, w, h, r, null)] };
   }
-  const { w, h, R, G, B, r, plain } = AD.cache, N = w * h, mode = $('adMode').value, smooth = $('adOutline').value === 'smooth';
-  const sens = Number($('adSens').value), factor = Math.pow(2, (50 - sens) / 50);
+  const { w, h, R, G, B, r, plain } = AD.cache, N = w * h, mode = $('findMode').value, smooth = $('findOutline').value === 'smooth';
+  const sens = Number($('findSens').value), factor = Math.pow(2, (50 - sens) / 50);
   let bg = plain, feat, t;
   for (let it = 0; it < 2; it++) {
     feat = new Float32Array(N);
@@ -1762,7 +1762,7 @@ function runDetect() {
   }, 20);
 }
 function addCands(img, cands) {
-  const snap = $('snapChk').checked && $('adOutline').value === 'outer';
+  const snap = $('snapChk').checked && $('findOutline').value === 'outer';
   let n = 0;
   cands.filter(c => c.sel).forEach(c => {
     // a spore separated from a touching group is cut short where it touched; for round spores keep only the
@@ -1780,8 +1780,8 @@ function adStatus() {
   det.classList.toggle('hidden', reviewing);
   det.classList.toggle('ghost', done);
   det.textContent = done ? 'Find again in this photo' : S.images.length > 1 ? 'Find spores in this photo' : 'Find spores';
-  $('adBox').classList.toggle('hidden', !reviewing);
-  $('adDone').classList.toggle('hidden', !done);
+  $('findBox').classList.toggle('hidden', !reviewing);
+  $('findDone').classList.toggle('hidden', !done);
   if (reviewing) {
     const c = img.cands, sel = c.filter(b => b.sel).length, out = c.length - sel;
     const n = k => c.filter(b => b.why === k).length;
@@ -1789,19 +1789,19 @@ function adStatus() {
     if (n('shape')) notes.push(`${n('shape')} clumped or not spore-shaped`);
     if (n('size')) notes.push(`${n('size')} an odd size`);
     if (n('dup')) notes.push(`${n('dup')} already measured`);
-    $('adMsg').textContent = c.length
+    $('findMsg').textContent = c.length
       ? `${sel} spore${sel === 1 ? '' : 's'} found (green outlines).` + (notes.length ? ` Left out, dashed: ${notes.join(', ')}.` : '') + ` ${COARSE ? 'Tap' : 'Click'} an outline to add or remove it.`
       : 'No spores found. Open Detection settings below and try another "Spores against the background look" option or more sensitivity.';
-    $('adAdd').textContent = sel ? `Add ${sel} spore${sel === 1 ? '' : 's'}` : 'Add spores'; $('adAdd').disabled = !sel;
-    $('adAll').classList.toggle('hidden', !out); $('adAll').textContent = `Include the ${out} left out`;
+    $('findAdd').textContent = sel ? `Add ${sel} spore${sel === 1 ? '' : 's'}` : 'Add spores'; $('findAdd').disabled = !sel;
+    $('findAll').classList.toggle('hidden', !out); $('findAll').textContent = `Include the ${out} left out`;
   }
   if (done) {
     const others = S.images.filter(i => i !== img && !i.spores.length);
     const d = AD.done;
-    $('adDoneMsg').textContent = d.batch
+    $('findDoneMsg').textContent = d.batch
       ? `Added ${d.n} spores here and ${d.batch.total} from ${d.batch.imgs} other photo${d.batch.imgs === 1 ? '' : 's'}. Open each photo to check them; drag a dot to adjust or × in the list to remove.`
       : `Added ${d.n} spore${d.n === 1 ? '' : 's'}. Drag a dot to adjust one, or remove it with × in the list.` + (others.length ? ` Your other ${others.length === 1 ? 'photo has' : others.length + ' photos have'} no spores measured yet.` : '');
-    const ob = $('adOthers');
+    const ob = $('findOthers');
     ob.classList.toggle('hidden', !others.length || !!d.batch);
     ob.textContent = `Find spores in the other ${others.length === 1 ? 'photo' : others.length + ' photos'} too`;
   }
@@ -1830,10 +1830,10 @@ function drawCand(c) {
   }
 }
 $('btnDetect').onclick = runDetect;
-$('adOthers').onclick = () => {
+$('findOthers').onclick = () => {
   const d = AD.done; if (!d) return;
   const others = S.images.filter(i => i !== d.img && !i.spores.length);
-  const b = $('adOthers'); b.disabled = true; b.textContent = 'Finding…';
+  const b = $('findOthers'); b.disabled = true; b.textContent = 'Finding…';
   setTimeout(() => {
     let total = 0, imgs = 0;
     for (const img of others) {
@@ -1845,12 +1845,12 @@ $('adOthers').onclick = () => {
   }, 30);
 };
 const redetect = () => { if (S.cur && S.cur.cands) runDetect(); };
-$('adMode').onchange = e => { store.set('sporemeter.admode', e.target.value); redetect(); };
-$('adOutline').onchange = e => { store.set('sporemeter.adoutline', e.target.value); redetect(); };
-$('adSens').oninput = e => { store.set('sporemeter.adsens', Number(e.target.value)); clearTimeout(AD.timer); AD.timer = setTimeout(redetect, 180); };
-$('adAll').onclick = () => { if (S.cur?.cands) { S.cur.cands.forEach(c => c.sel = true); adStatus(); S.dirty = true; } };
-$('adDiscard').onclick = adDiscard;
-$('adAdd').onclick = () => {
+$('findMode').onchange = e => { store.set('sporemeter.admode', e.target.value); redetect(); };
+$('findOutline').onchange = e => { store.set('sporemeter.adoutline', e.target.value); redetect(); };
+$('findSens').oninput = e => { store.set('sporemeter.adsens', Number(e.target.value)); clearTimeout(AD.timer); AD.timer = setTimeout(redetect, 180); };
+$('findAll').onclick = () => { if (S.cur?.cands) { S.cur.cands.forEach(c => c.sel = true); adStatus(); S.dirty = true; } };
+$('findDiscard').onclick = adDiscard;
+$('findAdd').onclick = () => {
   const img = S.cur; if (!img?.cands) return;
   const n = addCands(img, img.cands);
   img.cands = null; AD.done = { img, n }; renumber(); adStatus(); save(); S.dirty = true;
