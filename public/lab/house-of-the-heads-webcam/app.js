@@ -124,8 +124,10 @@ void main(){
   // relief cut from a generated bust: the texture is its normal map, lit exactly like the bust around it
   if(nmap>.5)front=porcelain(normalize(nMat*(t.rgb*2.-1.)),glaze,vP);
   vec3 c=mix(front,side,smoothstep(0.,.3,wall));
-  // the strip between the lips has no area while the mouth is shut, so it can simply be dark
-  c=mix(c,mix(vec3(.11,.1,.1),vec3(.025,.022,.022),smoothstep(1.,.55,abs(vSide))),cav);
+  // the strip between the lips has no area while the mouth is shut
+  // it is the same material as the rest, in shadow: lighter just behind the lips, deepest in the middle
+  vec3 inner=(stone>.5?vec3(.76,.74,.68):vec3(.9,.9,.89))*mix(.56,.27,smoothstep(1.,.45,abs(vSide)));
+  c=mix(c,inner,cav);
   gl_FragColor=vec4(c,1.);
   #include <colorspace_fragment>
 }`;
