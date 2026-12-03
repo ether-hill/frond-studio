@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { FilesetResolver, FaceLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/vision_bundle.mjs";
+import { MeshoptDecoder } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/meshopt_decoder.module.js";
 import { CANON_XYZ } from "./canonical-face-3d.js";
 
 // ============================================================================
@@ -66,36 +67,46 @@ function camMsg(e){
 // ============================================================================
 let scene,cam,ren,headMesh=null,headMat,headMeta=null;
 // One porcelain for everything that is not a photograph: the generated bust and the relief cut from it must match exactly.
-// "stone" swaps the glaze for the weathered, painted stone of the busts on the façade: matt, mottled, grainy, sooty underneath.
+// One material for everything that is not a photograph, so the generated bust and the relief cut from it match exactly.
+// n = lit normal (turns with the head), no = the same normal in the statue's own frame (weathering stays put on the statue),
+// cav = how deep in a hollow the point sits (-1 ridge .. +1 hollow), baked by tools/glb_pose.py.
+// "stone" is the weathered, painted stone of the busts on the façade: matt, dirt in the hollows and underneath, washed edges.
 const PORCELAIN=`const vec3 L=vec3(-.36,.48,.8);
 uniform float stone;
-float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float h3(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
 float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
   return mix(mix(mix(h3(i),h3(i+vec3(1.,0.,0.)),f.x),mix(h3(i+vec3(0.,1.,0.)),h3(i+vec3(1.,1.,0.)),f.x),f.y),
              mix(mix(h3(i+vec3(0.,0.,1.)),h3(i+vec3(1.,0.,1.)),f.x),mix(h3(i+vec3(0.,1.,1.)),h3(i+vec3(1.,1.,1.)),f.x),f.y),f.z);}
-vec3 stoneAlbedo(vec3 p){
-  float big=vn(p*.21)*.55+vn(p*.63)*.45,grain=vn(p*8.)*.45+vn(p*19.)*.55,pit=smoothstep(.8,.96,vn(p*4.3));
-  vec3 c=mix(vec3(.83,.8,.73),vec3(.66,.645,.6),smoothstep(.25,.8,big));
-  return c*(.88+.24*grain)*(1.-.2*pit);}
-vec3 stoneN(vec3 n,vec3 p){return normalize(n+.22*(vec3(vn(p*11.),vn(p*11.+31.7),vn(p*11.+67.3))-.5));}
-vec3 stoneLit(vec3 n,vec3 p){n=stoneN(n,p);
-  return stoneAlbedo(p)*(.4+.7*max(dot(n,L),0.))*mix(.66,1.04,smoothstep(-.75,.55,n.y));}
-vec3 porcelain(vec3 n,float glaze,vec3 p){
-  if(stone>.5)return stoneLit(n,p);
-  vec3 c=vec3(.9,.9,.89)*(.56+.5*max(dot(n,L),0.))*(.86+.14*smoothstep(-.6,.5,n.y));
-  return c+glaze*.5*pow(max(dot(n,normalize(L+vec3(0.,0.,1.))),0.),48.);}`;
+float fbm(vec3 p){return vn(p)*.52+vn(p*2.03+7.1)*.26+vn(p*4.01+3.3)*.14+vn(p*8.1+1.7)*.08;}
+vec3 stoneAlbedo(vec3 p,vec3 no,float cav){
+  float tone=fbm(p*.17),grain=vn(p*13.)*.55+vn(p*29.)*.45;
+  vec3 c=mix(vec3(.81,.785,.73),vec3(.71,.695,.655),smoothstep(.3,.72,tone))*(.95+.1*grain);
+  float streak=smoothstep(.42,.78,fbm(vec3(p.x*1.15,p.y*.085,p.z*1.15)+3.7));           // runs left by rain
+  float dirt=.95*smoothstep(.04,.75,cav)+.5*smoothstep(.1,-.8,no.y)+.28*streak*smoothstep(.95,-.1,no.y);
+  dirt=clamp(dirt*(.7+.6*fbm(p*.85+11.)),0.,1.);
+  c=mix(c,vec3(.31,.29,.27),dirt*.82);
+  return mix(c,vec3(.88,.865,.82),.5*smoothstep(.12,.85,-cav));}                             // worn, washed ridges
+vec3 stoneLight(vec3 n,float cav){
+  float ao=1.-.5*smoothstep(0.,1.,cav),sun=max(dot(n,L)*.72+.28,0.);
+  return mix(vec3(.31,.28,.26),vec3(.6,.63,.68),.5+.5*n.y)*ao+vec3(.64,.62,.58)*sun*sun*mix(1.,ao,.5);}
+vec3 surface(vec3 n,vec3 no,float glaze,vec3 p,float cav){
+  if(stone>.5)return stoneAlbedo(p,no,cav)*stoneLight(n,cav);
+  float ao=1.-.36*smoothstep(0.,.95,cav);
+  vec3 c=vec3(.9,.9,.89)*(.56+.5*max(dot(n,L),0.))*(.86+.14*smoothstep(-.6,.5,n.y))*ao;
+  return c+glaze*.5*ao*pow(max(dot(n,normalize(L+vec3(0.,0.,1.))),0.),48.);}`;
 const VS=`
 attribute float aShade;attribute float aSide;attribute vec3 aLm;attribute vec4 aW;
 uniform sampler2D tDisp;uniform vec3 viewDir;
-varying vec2 vUv;varying vec3 vN;varying vec3 vN0;varying float vShade;varying float vSide;varying float vFace;varying vec3 vP;
+varying vec2 vUv;varying vec3 vN;varying vec3 vN0;varying float vShade;varying float vSide;varying float vFace;varying vec3 vP;varying vec3 vWp;
 void main(){vUv=uv;vP=position;vShade=aShade;vFace=abs(dot(normal,viewDir));vN0=vec3(-normal.x,normal.y,normal.z);vN=normalize(mat3(modelMatrix)*normal);
   // expression: each vertex rides up to three face landmarks, whose live offsets (cm, head frame) sit in a 512x1 float texture
   vec3 d=texelFetch(tDisp,ivec2(int(aLm.x),0),0).xyz*aW.x+texelFetch(tDisp,ivec2(int(aLm.y),0),0).xyz*aW.y+texelFetch(tDisp,ivec2(int(aLm.z),0),0).xyz*aW.z;
   vSide=aSide;
+  vWp=(modelMatrix*vec4(position+d,1.)).xyz;
   gl_Position=projectionMatrix*modelViewMatrix*vec4(position+d,1.);}`;
 const FS=`
 uniform sampler2D map;uniform float relight;uniform float glaze;uniform float hasBack;uniform float nmap;uniform mat3 nMat;
-varying vec2 vUv;varying vec3 vN;varying vec3 vN0;varying float vShade;varying float vSide;varying float vFace;varying vec3 vP;
+varying vec2 vUv;varying vec3 vN;varying vec3 vN0;varying float vShade;varying float vSide;varying float vFace;varying vec3 vP;varying vec3 vWp;
 ${PORCELAIN}
 void main(){
   vec4 t=texture2D(map,vUv);
@@ -111,36 +122,33 @@ void main(){
   vec3 front=t.rgb*mix(1.,d1/d0,relight);
   vec3 h=normalize(L+vec3(0.,0.,1.));
   front+=glaze*.5*pow(max(dot(n,h),0.),48.);
-  // stone: the photo's own light and shade stay (dirt sits in the hollows), its gloss and whiteness go
-  if(stone>.5){float lum=dot(t.rgb,vec3(.3,.6,.1));vec3 sn=stoneN(n,vP);
-    front=stoneAlbedo(vP)*mix(.3,1.06,smoothstep(.22,.86,lum))*mix(1.,(.62+.5*max(dot(sn,L),0.))/d0,relight)*mix(.8,1.03,smoothstep(-.75,.55,n.y));}
-  // side wall: plain porcelain, lit by its own shape, darker towards the back
-  vec3 side=vec3(.86,.86,.85)*(.5+.5*max(dot(n,L),0.))*mix(1.,.6,wall);
-  if(stone>.5)side=stoneLit(n,vP)*mix(1.,.6,wall);
-  // surface the photo only saw edge-on carries a smeared texture: show it as plain porcelain instead
-  vec3 plain=vec3(.9,.9,.89)*(.56+.5*max(dot(n,L),0.));
-  if(stone>.5)plain=stoneLit(n,vP);
-  front=mix(front,plain,smoothstep(.42,.16,vFace)*(1.-cav));
-  // relief cut from a generated bust: the texture is its normal map, lit exactly like the bust around it
-  if(nmap>.5)front=porcelain(normalize(nMat*(t.rgb*2.-1.)),glaze,vP);
+  // stone: the photo's own light and shade stay (it is darkest in the hollows), its gloss and whiteness go
+  if(stone>.5){float lum=dot(t.rgb,vec3(.3,.6,.1)),pc=clamp((.62-lum)*2.2,-.6,1.);
+    front=stoneAlbedo(vP,n0,pc)*mix(.34,1.04,smoothstep(.2,.86,lum))*mix(1.,d1/d0,relight);}
+  // side wall: plain, lit by its own shape, darker towards the back
+  vec3 side=surface(n,n0,0.,vP,0.)*mix(1.,.6,wall);
+  // surface the photo only saw edge-on carries a smeared texture: show it plain instead
+  front=mix(front,surface(n,n0,0.,vP,0.),smoothstep(.42,.16,vFace)*(1.-cav));
+  // relief cut from a generated bust: the texture holds its normal (x,y) and cavity (b), lit exactly like the bust around it
+  if(nmap>.5){vec3 m=vec3(t.rg*2.-1.,0.);m.z=sqrt(max(0.,1.-dot(m.xy,m.xy)));front=surface(normalize(nMat*m),m,glaze,vP,t.b*2.-1.);}
   vec3 c=mix(front,side,smoothstep(0.,.3,wall));
-  // the strip between the lips has no area while the mouth is shut
-  // it is the same material as the rest, in shadow: lighter just behind the lips, deepest in the middle
-  vec3 inner=(stone>.5?vec3(.76,.74,.68):vec3(.9,.9,.89))*mix(.56,.27,smoothstep(1.,.45,abs(vSide)));
-  c=mix(c,inner,cav);
+  // inside the mouth: a real recess behind the lips (roof, floor, back), the same material, darker the deeper it goes
+  if(cav>.5){vec3 fn=normalize(cross(dFdx(vWp),dFdy(vWp)));if(fn.z<0.)fn=-fn;
+    float deep=1.-abs(vSide);vec3 no=normalize(vec3(0.,-sign(vSide+1e-4)*.9,.45));
+    c=surface(fn,no,glaze*.5,vP,.35+.65*deep)*mix(.82,.3,smoothstep(0.,1.,deep));}
   gl_FragColor=vec4(c,1.);
   #include <colorspace_fragment>
 }`;
 
 const BLUE=0xa4bacd;   // the blue of the House with the Heads videos on the museum site
 let vW=1,vH=1;
-// The back and sides of a head: a full 3D bust (generated from the same photo, fitted to the relief by tools/glb_fit.py),
-// drawn as plain glazed porcelain just behind the photographed front.
-const BACK_VS=`varying vec3 vN;varying vec3 vP;void main(){vP=position;vN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
-const BACK_FS=`uniform float glaze;varying vec3 vN;varying vec3 vP;
+// The bust: the full generated 3D head minus the patch of face that the relief replaces (tools/glb_back.py, glb-pack).
+const BACK_VS=`attribute vec4 aNC;varying vec3 vN;varying vec3 vNo;varying vec3 vP;varying float vCav;
+void main(){vP=position;vNo=aNC.xyz;vCav=aNC.w;vN=normalize(mat3(modelMatrix)*aNC.xyz);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
+const BACK_FS=`uniform float glaze;varying vec3 vN;varying vec3 vNo;varying vec3 vP;varying float vCav;
 ${PORCELAIN}
 void main(){vec3 n=normalize(vN);   // no flip for back faces: a thinned bust has a few folded triangles whose normals are still right
-  gl_FragColor=vec4(porcelain(n,glaze,vP),1.);
+  gl_FragColor=vec4(surface(n,normalize(vNo),glaze,vP,vCav),1.);
   #include <colorspace_fragment>
 }`;
 let backMesh=null,backMat;
@@ -181,8 +189,8 @@ async function loadHead(h){
     const grid=new Float32Array(buf,0,nv*3),wpos=new Float32Array(buf,nv*12,wv*3),wuv=new Float32Array(buf,nv*12+wv*12,nw*2);
     const quad=new Uint8Array(buf,nv*12+wv*12+nw*8,(nx-1)*(ny-1));
     const sn=nv+nw,sId=new Uint16Array(skin,0,sn*3),sW=new Uint8Array(skin,sn*6,sn*4);
-    // vertex layout: grid | wall rings | lower-lip copies of the seam | cavity strip (upper edge, lower edge)
-    const oLow=nv+wv,oCav=oLow+ns,total=oCav+ns*2;
+    // vertex layout: grid | wall rings | lower-lip copies of the seam | mouth recess (upper edge, lower edge, back of roof, back of floor)
+    const oLow=nv+wv,oCav=oLow+ns,total=oCav+ns*4;
     const pos=new Float32Array(total*3),uv=new Float32Array(total*2),shade=new Float32Array(total).fill(1),side=new Float32Array(total);
     const aLm=new Uint16Array(total*3),aW=new Uint8Array(total*4);
     pos.set(grid);pos.set(wpos,nv*3);aLm.set(sId.subarray(0,nv*3));aW.set(sW.subarray(0,nv*4));
@@ -192,7 +200,10 @@ async function loadHead(h){
     // lip seam: the baked seam vertex keeps the upper lip's skinning, its copy gets the lower lip's
     const lowOf=new Map(),put=(o,q,sk)=>{pos.set(q.p,o*3);uv.set(q.uv,o*2);aLm.set([sk[0],sk[1],0],o*3);aW.set([sk[2],sk[3],0,0],o*4);};
     seam.forEach((q,n)=>{put(q.k,q,q.up);put(oLow+n,q,q.lo);lowOf.set(q.k,oLow+n);
-      put(oCav+n,q,q.up);shade[oCav+n]=2;side[oCav+n]=1;put(oCav+ns+n,q,q.lo);shade[oCav+ns+n]=2;side[oCav+ns+n]=-1;});
+      put(oCav+n,q,q.up);shade[oCav+n]=2;side[oCav+n]=1;put(oCav+ns+n,q,q.lo);shade[oCav+ns+n]=2;side[oCav+ns+n]=-1;
+      // the recess runs straight back from each lip (roof and floor) to a back wall, deepest in the middle of the mouth
+      const u=n/(ns-1),dz=2.2*Math.pow(Math.sin(Math.PI*u),.6),back={p:[q.p[0]*(1-.1*Math.sin(Math.PI*u)),q.p[1],q.p[2]-dz],uv:q.uv};
+      put(oCav+2*ns+n,back,q.up);shade[oCav+2*ns+n]=2;side[oCav+2*ns+n]=.01;put(oCav+3*ns+n,back,q.lo);shade[oCav+3*ns+n]=2;side[oCav+3*ns+n]=-.01;});
     const isS=k=>lowOf.has(k),lo=k=>lowOf.get(k)??k,idx=[];
     for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){if(!quad[j*(nx-1)+i])continue;
       const TL=j*nx+i,TR=TL+1,BL=TL+nx,BR=BL+1;
@@ -200,17 +211,22 @@ async function loadHead(h){
       else if(isS(TR)&&isS(BL))idx.push(TL,BL,TR, lo(TR),lo(BL),BR);        // seam runs up it
       else if(isS(TL)||isS(TR))idx.push(lo(TL),BL,lo(TR), lo(TR),BL,BR);    // quad hangs below the seam: lower lip
       else idx.push(TL,BL,TR, TR,BL,BR);}
-    for(let n=0;n<ns-1;n++){const a=oCav+n,b=a+1,c=a+ns,d=c+1;idx.push(a,c,b,b,c,d);}
+    for(let n=0;n<ns-1;n++){const a=oCav+n,b=a+1,c=a+ns,d=c+1,r=a+2*ns,r2=r+1,f=a+3*ns,f2=f+1;idx.push(a,r,b,b,r,r2, r,f,r2,r2,f,f2, f,c,f2,f2,c,d);}
     if(!backBuf)for(let r=0;r<nr-1;r++)for(let i=0;i<nw;i++){const a=nv+r*nw+i,b=nv+r*nw+(i+1)%nw,c=a+nw,d=b+nw;idx.push(a,c,b,b,c,d);}
     const geo=new THREE.BufferGeometry();
     geo.setAttribute("position",new THREE.BufferAttribute(pos,3));geo.setAttribute("uv",new THREE.BufferAttribute(uv,2));
     geo.setAttribute("aLm",new THREE.BufferAttribute(aLm,3));geo.setAttribute("aW",new THREE.BufferAttribute(aW,4,true));
     geo.setAttribute("aShade",new THREE.BufferAttribute(shade,1));geo.setAttribute("aSide",new THREE.BufferAttribute(side,1));geo.setIndex(idx);geo.computeVertexNormals();
     let back=null;
-    if(backBuf){const {nv:bn,ni,wide}=meta.back;/* positions | indices | optional baked normals */back=new THREE.BufferGeometry();
-      back.setAttribute("position",new THREE.BufferAttribute(new Float32Array(backBuf,0,bn*3),3));
-      back.setIndex(new THREE.BufferAttribute(wide?new Uint32Array(backBuf,bn*12,ni):new Uint16Array(backBuf,bn*12,ni),1));
-      if(meta.back.nrm)back.setAttribute("normal",new THREE.BufferAttribute(new Int8Array(backBuf,bn*12+ni*(wide?4:2),bn*3),3,true));else back.computeVertexNormals();}
+    if(backBuf){   // the bust: positions (u16), normal + cavity (i8) and indices, each meshopt-compressed by tools/glb-pack
+      await MeshoptDecoder.ready;const B=meta.back,src=new Uint8Array(backBuf),[b0,b1,b2]=B.bytes;
+      const q=new Uint16Array(B.nv*4),nc=new Int8Array(B.nv*4),ix=new Uint32Array(B.ni),bp=new Float32Array(B.nv*3);
+      MeshoptDecoder.decodeVertexBuffer(new Uint8Array(q.buffer),B.nv,8,src.subarray(0,b0));
+      MeshoptDecoder.decodeVertexBuffer(new Uint8Array(nc.buffer),B.nv,4,src.subarray(b0,b0+b1));
+      MeshoptDecoder.decodeIndexBuffer(new Uint8Array(ix.buffer),B.ni,4,src.subarray(b0+b1,b0+b1+b2));
+      for(let i=0;i<B.nv;i++)for(let k=0;k<3;k++)bp[i*3+k]=q[i*4+k]*B.scale+B.min[k];
+      back=new THREE.BufferGeometry();back.setAttribute("position",new THREE.BufferAttribute(bp,3));
+      back.setAttribute("aNC",new THREE.BufferAttribute(nc,4,true));back.setIndex(new THREE.BufferAttribute(ix,1));}
     return ready[h.id]={geo,tex,meta,back};
   })();
   cache.set(h.id,p);return p;
@@ -388,7 +404,7 @@ function applyLids(){
 function relaxExpression(dt){const k=Math.max(0,1-dt*6);for(let i=0;i<NF*4;i++)dispBase[i]*=k;blinkNow[0]*=k;blinkNow[1]*=k;}
 
 // The bust sits in the middle of the blue and turns with the wearer; it leans a little towards where they are in the
-// camera picture. Screen = mirror * (S R (v - pivot)) + centre. Turns are eased towards a limit: one photo holds no back.
+// camera picture. Screen = mirror * (S R (v - pivot)) + centre. Turns are eased towards a limit.
 const mRest=new THREE.Matrix4(),mPose=new THREE.Matrix4(),mLocal=new THREE.Matrix4(),mR=new THREE.Matrix4(),eul=new THREE.Euler(),dbg={yaw:0,pitch:0,jaw:0,blink:0};
 const HEAD_PIVOT=[0,-1,-4],follow={x:0,y:0,k:1};
 const ease=(a,lim)=>lim*Math.tanh(a/lim);
@@ -401,7 +417,8 @@ function placeHead(){
   const sec=mode.layout==="sections",lean=sec?.25:1;   // inside a disc the bust fills it and barely drifts
   const bb=headMeta.bbox,bw=bb[1]-bb[0],bh=bb[3]-bb[2],S=sec?Math.min(.84*vH/bh,.8*vW/bw):Math.min(.8*vH/bh,.78*vW/bw)*look.size/1.08;
   mR.set(R[0],R[1],R[2],0,R[3],R[4],R[5],0,R[6],R[7],R[8],0,0,0,0,1);eul.setFromRotationMatrix(mR,"YXZ");
-  eul.set(ease(eul.x+dbg.pitch/RAD2DEG,.55),ease(eul.y+dbg.yaw/RAD2DEG,.8),ease(eul.z,.6),"YXZ");mR.makeRotationFromEuler(eul);
+  const full=headMeta.mode==="glb";   // a complete bust can turn as far as the wearer does; a photo relief has no back to show
+  eul.set(ease(eul.x+dbg.pitch/RAD2DEG,full?.8:.55),ease(eul.y+dbg.yaw/RAD2DEG,full?1.6:.8),ease(eul.z,.6),"YXZ");mR.makeRotationFromEuler(eul);
   mR.multiply(mRest);   // the wearer's turn on top of the pose the bust was sculpted in
   const e=mR.elements,s=S*(sec?1:follow.k),[px,py,pz]=HEAD_PIVOT;
   // where the pivot goes so that the resting bust is centred (a little above the picker)
