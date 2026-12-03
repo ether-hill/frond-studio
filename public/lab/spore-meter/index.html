@@ -161,7 +161,9 @@ td.err{color:var(--muted);font-size:12px}
 .chart text{font-size:11px;fill:var(--muted);font-family:inherit}
 #tip{position:fixed;pointer-events:none;background:#151515;color:#fff;font-size:12.5px;padding:5px 8px;border-radius:6px;z-index:30;display:none;white-space:nowrap}
 #adBox{background:#fff;border-radius:9px;padding:10px;margin-top:10px}
-#adBox .row button{flex:1}
+#adBox p,#adDone p{margin:0}
+#adDone{background:#fff;border-radius:9px;padding:10px;margin-top:4px}
+#adBox{margin-top:4px !important}
 
 /* how-to */
 #tour{position:fixed;inset:0;background:rgba(20,20,18,.55);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
@@ -346,14 +348,15 @@ td.err{color:var(--muted);font-size:12px}
   <div class="panel" id="tab-measure">
     <div class="card">
       <h2>Find spores automatically</h2>
-      <div class="stack">
-        <button id="btnDetect" class="full">Find spores in this photo</button>
-        <button class="ghost full" id="btnDetectAll">Find and add in all photos</button>
-      </div>
       <div id="adBox" class="hidden">
         <p id="adMsg"></p>
-        <div class="row" style="margin-top:8px"><button id="adAdd">Add selected</button><button class="ghost" id="adAll">Select all</button><button class="ghost" id="adDiscard">Discard</button></div>
+        <div class="stack" style="margin-top:8px"><button id="adAdd" class="full">Add spores</button><button class="ghost full hidden" id="adAll">Include the ones left out</button><button class="quiet" id="adDiscard">Cancel</button></div>
       </div>
+      <div id="adDone" class="hidden">
+        <p id="adDoneMsg"></p>
+        <button id="adOthers" class="full hidden" style="margin-top:8px"></button>
+      </div>
+      <button id="btnDetect" class="full" style="margin-top:10px">Find spores</button>
       <details>
         <summary>Detection settings</summary>
         <label for="adMode">Spores against the background look</label>
@@ -1748,13 +1751,13 @@ function detect(img) {
 }
 function runDetect() {
   if (S.mode !== 'image' || !S.cur) { toast('Open or freeze an image first'); return; }
-  const img = S.cur; S.pending = null; cancelDrawing();
+  const img = S.cur; S.pending = null; cancelDrawing(); AD.done = null;
   if (S.tool !== 'spore') setTool('spore');
   $('btnDetect').disabled = true; $('btnDetect').textContent = 'Looking…';
   setTimeout(() => {
     try { img.cands = detect(img); }
     catch (e) { toast('Detection failed: ' + e.message); img.cands = null; }
-    $('btnDetect').disabled = false; $('btnDetect').textContent = 'Find spores in this photo';
+    $('btnDetect').disabled = false;
     adStatus(); S.dirty = true;
   }, 20);
 }
@@ -1771,21 +1774,39 @@ function addCands(img, cands) {
   return n;
 }
 function adStatus() {
-  const img = S.mode === 'image' ? S.cur : null, box = $('adBox');
-  if (!img || !img.cands) { box.classList.add('hidden'); return; }
-  const c = img.cands, sel = c.filter(b => b.sel).length;
-  const n = k => c.filter(b => b.why === k).length, split = c.filter(b => b.split && b.sel).length;
-  const notes = [];
-  if (n('shape')) notes.push(`${n('shape')} not spore-shaped (clumped or debris)`);
-  if (n('size')) notes.push(`${n('size')} an unusual size`);
-  if (n('dup')) notes.push(`${n('dup')} already measured`);
-  $('adMsg').textContent = c.length
-    ? `Found ${c.length}, ${sel} selected` + (split ? `, ${split} of them separated from touching groups` : '') + '.' + (notes.length ? ` Left out: ${notes.join(', ')}.` : '') + ' Click an outline to include or exclude it.'
-    : 'Found nothing. Try a different "Spores against the background look" setting or raise the sensitivity.';
-  $('adAdd').textContent = `Add ${sel} selected`; $('adAdd').disabled = !sel;
-  box.classList.remove('hidden');
+  const img = S.mode === 'image' ? S.cur : null;
+  const reviewing = !!(img && img.cands), done = !!(img && !reviewing && AD.done && AD.done.img === img);
+  const det = $('btnDetect');
+  det.classList.toggle('hidden', reviewing);
+  det.classList.toggle('ghost', done);
+  det.textContent = done ? 'Find again in this photo' : S.images.length > 1 ? 'Find spores in this photo' : 'Find spores';
+  $('adBox').classList.toggle('hidden', !reviewing);
+  $('adDone').classList.toggle('hidden', !done);
+  if (reviewing) {
+    const c = img.cands, sel = c.filter(b => b.sel).length, out = c.length - sel;
+    const n = k => c.filter(b => b.why === k).length;
+    const notes = [];
+    if (n('shape')) notes.push(`${n('shape')} clumped or not spore-shaped`);
+    if (n('size')) notes.push(`${n('size')} an odd size`);
+    if (n('dup')) notes.push(`${n('dup')} already measured`);
+    $('adMsg').textContent = c.length
+      ? `${sel} spore${sel === 1 ? '' : 's'} found (green outlines).` + (notes.length ? ` Left out, dashed: ${notes.join(', ')}.` : '') + ` ${COARSE ? 'Tap' : 'Click'} an outline to add or remove it.`
+      : 'No spores found. Open Detection settings below and try another "Spores against the background look" option or more sensitivity.';
+    $('adAdd').textContent = sel ? `Add ${sel} spore${sel === 1 ? '' : 's'}` : 'Add spores'; $('adAdd').disabled = !sel;
+    $('adAll').classList.toggle('hidden', !out); $('adAll').textContent = `Include the ${out} left out`;
+  }
+  if (done) {
+    const others = S.images.filter(i => i !== img && !i.spores.length);
+    const d = AD.done;
+    $('adDoneMsg').textContent = d.batch
+      ? `Added ${d.n} spores here and ${d.batch.total} from ${d.batch.imgs} other photo${d.batch.imgs === 1 ? '' : 's'}. Open each photo to check them; drag a dot to adjust or × in the list to remove.`
+      : `Added ${d.n} spore${d.n === 1 ? '' : 's'}. Drag a dot to adjust one, or remove it with × in the list.` + (others.length ? ` Your other ${others.length === 1 ? 'photo has' : others.length + ' photos have'} no spores measured yet.` : '');
+    const ob = $('adOthers');
+    ob.classList.toggle('hidden', !others.length || !!d.batch);
+    ob.textContent = `Find spores in the other ${others.length === 1 ? 'photo' : others.length + ' photos'} too`;
+  }
 }
-function adDiscard() { if (S.cur) S.cur.cands = null; adStatus(); S.dirty = true; }
+function adDiscard() { if (S.cur) S.cur.cands = null; AD.done = null; adStatus(); S.dirty = true; }
 function hitCand(p) {
   for (const c of S.cur.cands) {
     const dx = p.x - c.c.x, dy = p.y - c.c.y, co = Math.cos(c.th), si = Math.sin(c.th);
@@ -1809,18 +1830,18 @@ function drawCand(c) {
   }
 }
 $('btnDetect').onclick = runDetect;
-$('btnDetectAll').onclick = () => {
-  if (!S.images.length) { toast('Open some photos first'); return; }
-  const b = $('btnDetectAll'); b.disabled = true; b.textContent = 'Working…';
+$('adOthers').onclick = () => {
+  const d = AD.done; if (!d) return;
+  const others = S.images.filter(i => i !== d.img && !i.spores.length);
+  const b = $('adOthers'); b.disabled = true; b.textContent = 'Finding…';
   setTimeout(() => {
     let total = 0, imgs = 0;
-    for (const img of S.images) {
-      try { const c = detect(img); const n = addCands(img, c); if (n) imgs++; total += n; img.cands = null; } catch {}
+    for (const img of others) {
+      try { const n = addCands(img, detect(img)); if (n) imgs++; total += n; img.cands = null; } catch {}
     }
-    AD.cache = null;
-    b.disabled = false; b.textContent = 'Find and add in all photos';
+    AD.cache = null; b.disabled = false;
+    d.batch = { total, imgs };
     renumber(); adStatus(); save(); S.dirty = true;
-    toast(`Added ${total} spores from ${imgs} image${imgs === 1 ? '' : 's'}. Check them and delete any that are wrong.`);
   }, 30);
 };
 const redetect = () => { if (S.cur && S.cur.cands) runDetect(); };
@@ -1831,9 +1852,8 @@ $('adAll').onclick = () => { if (S.cur?.cands) { S.cur.cands.forEach(c => c.sel 
 $('adDiscard').onclick = adDiscard;
 $('adAdd').onclick = () => {
   const img = S.cur; if (!img?.cands) return;
-  addCands(img, img.cands);
-  img.cands = null; renumber(); adStatus(); save(); S.dirty = true;
-  toast('Added. Drag any dot to fine-tune a measurement.');
+  const n = addCands(img, img.cands);
+  img.cands = null; AD.done = { img, n }; renumber(); adStatus(); save(); S.dirty = true;
 };
 
 /* ---------- statistics ---------- */
@@ -2208,7 +2228,7 @@ const ART = {
 const TOUR = [
   ['photos', 'Add your photos', COARSE ? 'Tap <b>Add photos</b> to pick photos or take one through the eyepiece. To work at the microscope, start the <b>Live camera</b>. Pinch to zoom, drag with two fingers to move around.' : 'Click <b>Add photos</b>, drop photos on the viewer, or paste one. To work at the microscope, start the <b>Live camera</b>. If your camera only shows up in its own app, use <b>Capture a window</b> and pick that app.'],
   ['calibrate', 'Calibrate', 'If a photo has a printed scale bar, Spore Meter finds it and reads the number, so you just confirm. Otherwise photograph a stage micrometer once per objective and drag along a known distance.'],
-  ['measure', 'Measure', '<b>Find spores in this photo</b> outlines every spore; click an outline to include or leave it out. Or measure by hand: drag along the length, then across the width. For slime moulds, switch to <b>Round</b> at the top and drag once across.'],
+  ['measure', 'Measure', '<b>Find spores</b> outlines every spore; click an outline to include or leave it out, then add them. With several photos, it offers to do the rest too. Or measure by hand: drag along the length, then across the width. For slime moulds, switch to <b>Round</b> at the top and drag once across.'],
   ['results', 'Read the results', 'The <b>Results</b> tab has the spore formula ready to paste, with means, Q and 95% confidence intervals. Export a CSV, or a photo with every measurement drawn on.'],
   ['compare', 'Compare', 'Paste a size from a key to see how well your spores fit it, or compare two collections on a chart with a significance test. Everything is saved in this browser as you go.'],
 ];
