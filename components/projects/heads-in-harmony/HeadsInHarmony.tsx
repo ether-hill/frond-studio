@@ -77,6 +77,10 @@ export default function HeadsInHarmony() {
         setTakes((prev) => ({ ...prev, mercury: [...list.map((l) => `Loop ${l.take}`), "Kit"] })),
       )
       .catch(() => {});
+    fetch("/heads-in-harmony/voices/apollo/choirs.json")
+      .then((r) => r.json())
+      .then((list: { take: number }[]) => setTakes((prev) => ({ ...prev, apollo: list.map((l) => `Choir ${l.take}`) })))
+      .catch(() => {});
   }, []);
 
   const stageRef = useRef<HTMLElement>(null);

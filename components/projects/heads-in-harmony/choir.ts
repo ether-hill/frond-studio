@@ -45,6 +45,29 @@ const CHORDS: Chord[] = [
   { root: 45, pad: [61, 64, 67] }, // A7
 ];
 
+// Chords by name, for following Apollo's choir takes. Pitch classes, root first.
+const CHORD_TONES: Record<string, number[]> = {
+  D: [2, 6, 9], Dmaj7: [2, 6, 9, 1], D6: [2, 6, 9, 11],
+  Em: [4, 7, 11], Em7: [4, 7, 11, 2],
+  "F#m": [6, 9, 1], "F#m7": [6, 9, 1, 4],
+  G: [7, 11, 2], Gmaj7: [7, 11, 2, 6], G6: [7, 11, 2, 4],
+  A: [9, 1, 4], A7: [9, 1, 4, 7], Asus4: [9, 2, 4],
+  Bm: [11, 2, 6], Bm7: [11, 2, 6, 9],
+};
+
+/** Bass root in C2–B2, and a close three-note voicing for Ceres in C#4–C5. */
+function chordFromName(name: string): Chord {
+  const tones = CHORD_TONES[name] ?? CHORD_TONES.D;
+  const root = 36 + tones[0];
+  // Colour tones first (3rd, 7th/6th), then the 5th, then the root.
+  const order = tones.length > 3 ? [1, 3, 2, 0] : [1, 2, 0];
+  const pad = order
+    .slice(0, 3)
+    .map((i) => 61 + ((tones[i] - 61 + 120) % 12))
+    .sort((a, b) => a - b);
+  return { root, pad };
+}
+
 // Apollo's tune: [bar, step, duration in steps, MIDI, vowel, syllable].
 // Written an octave up; sung an octave down (LEAD_OCTAVE), in tenor range.
 const LEAD_OCTAVE = -12;
@@ -171,6 +194,10 @@ type LoopTake = {
   bars: number;
   take: number;
   gain?: number;
+  /** Seconds of ring-out after the last bar. */
+  tail?: number;
+  /** Chord names per bar (Apollo's choir takes). */
+  chords?: string[];
   buf?: AudioBuffer;
   loading?: Promise<void>;
   hits?: { time: number; text: string }[];
@@ -216,6 +243,7 @@ export class Choir {
   readonly ctx: AudioContext;
   private master: GainNode;
   private reverb: ConvolverNode;
+  private cathedral: ConvolverNode;
   private parts = {} as Record<PartId, Part>;
   private noise: AudioBuffer;
 
@@ -239,7 +267,10 @@ export class Choir {
   readonly syllables: Syllable[] = [];
 
   /** Mercury's takes: ElevenLabs loops, then the one-shot kit. */
-  private loopTakes: LoopTake[] = [];
+  private loopTakes: Partial<Record<PartId, LoopTake[]>> = {};
+  /** The song's chords, bar by bar. They follow Apollo's choir take. */
+  private chords: Chord[] = CHORDS;
+  private pendingChords: { at: number; chords: Chord[] } | null = null;
   private variant: Record<PartId, number> = { apollo: 0, ceres: 0, mercury: 0, minerva: 0, bacchus: 0, diana: 0 };
 
   constructor() {
@@ -255,7 +286,7 @@ export class Choir {
     comp.connect(ctx.destination);
 
     this.master = ctx.createGain();
-    this.master.gain.value = 0.55;
+    this.master.gain.value = 0.45;
     this.master.connect(comp);
 
     this.reverb = ctx.createConvolver();
@@ -264,12 +295,20 @@ export class Choir {
     wet.gain.value = 0.34;
     this.reverb.connect(wet).connect(this.master);
 
+    // A cathedral for the choir: long, dark stone tail.
+    this.cathedral = ctx.createConvolver();
+    this.cathedral.buffer = this.cathedralImpulse();
+    const nave = ctx.createGain();
+    nave.gain.value = 0.55;
+    this.cathedral.connect(nave).connect(this.master);
+
     this.noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
 
     const levels: Record<PartId, number> = { apollo: 0.78, ceres: 0.45, mercury: 0.9, minerva: 0.4, bacchus: 0.55, diana: 0.8 };
-    const sends: Record<PartId, number> = { apollo: 0.6, ceres: 0.8, mercury: 0.12, minerva: 1, bacchus: 0.35, diana: 0.7 };
+    const sends: Record<PartId, number> = { apollo: 0.15, ceres: 0.8, mercury: 0.12, minerva: 1, bacchus: 0.35, diana: 0.7 };
+    const cathedralSends: Partial<Record<PartId, number>> = { apollo: 0.85, ceres: 0.25, minerva: 0.3 };
     for (const id of PART_IDS) {
       const gain = ctx.createGain();
       gain.gain.value = 0;
@@ -281,6 +320,11 @@ export class Choir {
       gain.connect(analyser);
       gain.connect(this.master);
       gain.connect(send).connect(this.reverb);
+      if (cathedralSends[id]) {
+        const c = ctx.createGain();
+        c.gain.value = cathedralSends[id];
+        gain.connect(c).connect(this.cathedral);
+      }
       this.parts[id] = { gain, analyser, on: false, level: levels[id] };
     }
 
@@ -302,15 +346,18 @@ export class Choir {
     this.drone[1].pitch(ctx.currentTime, 45, 0);
     this.bass = new FormantVoice(ctx, this.parts.bacchus.gain, 0.9, 6, 6);
     void this.loadSamples();
-    void this.loadLoops();
+    void this.loadLoops("mercury", "/heads-in-harmony/voices/mercury/loops.json");
+    void this.loadLoops("apollo", "/heads-in-harmony/voices/apollo/choirs.json");
   }
 
   // ---- takes -------------------------------------------------------------
 
   /** Take labels for a head; one entry means there is nothing to cycle. */
   takes(id: PartId): string[] {
-    if (id !== "mercury") return ["Take 1"];
-    return [...this.loopTakes.map((l) => `Loop ${l.take}`), "Kit"];
+    const loops = this.loopTakes[id] ?? [];
+    if (id === "mercury") return [...loops.map((l) => `Loop ${l.take}`), "Kit"];
+    if (id === "apollo" && loops.length) return loops.map((l) => `Choir ${l.take}`);
+    return ["Take 1"];
   }
 
   takeIndex(id: PartId) {
@@ -321,22 +368,23 @@ export class Choir {
   async setTake(id: PartId, index: number) {
     const n = this.takes(id).length;
     this.variant[id] = ((index % n) + n) % n;
-    const loop = id === "mercury" ? this.loopTakes[this.variant[id]] : undefined;
+    const loop = this.loopTakes[id]?.[this.variant[id]];
     if (loop && !loop.buf) await this.fetchLoop(loop);
-    // Stop the bar now playing at the next bar line; the new take starts there.
-    if (id === "mercury") this.cutLoopAtNextBar();
+    const at = this.cutLoopAtNextBar(id);
+    if (id === "apollo") this.followChords(loop, at);
   }
 
-  private async loadLoops() {
+  private async loadLoops(id: PartId, url: string) {
     try {
-      const list = (await (await fetch("/heads-in-harmony/voices/mercury/loops.json")).json()) as LoopTake[];
-      this.loopTakes = list;
-      if (this.variant.mercury > list.length) this.variant.mercury = 0;
-      const first = this.loopTakes[this.variant.mercury];
+      const list = (await (await fetch(url)).json()) as LoopTake[];
+      this.loopTakes[id] = list;
+      if (this.variant[id] >= this.takes(id).length) this.variant[id] = 0;
+      const first = list[this.variant[id]];
+      if (id === "apollo") this.followChords(first, 0);
       if (first) await this.fetchLoop(first);
       this.onTakes?.();
     } catch {
-      this.loopTakes = [];
+      this.loopTakes[id] = [];
     }
   }
 
@@ -348,60 +396,89 @@ export class Choir {
     loop.loading = (async () => {
       const data = await (await fetch("/heads-in-harmony/voices/" + loop.file)).arrayBuffer();
       loop.buf = await this.ctx.decodeAudioData(data);
-      loop.hits = findHits(loop.buf);
+      if (!loop.chords) loop.hits = findHits(loop.buf);
     })();
     return loop.loading;
   }
 
-  private loopVoices: { src: AudioBufferSourceNode; g: GainNode; end: number }[] = [];
+  /**
+   * Apollo leads: the other parts follow the chords his choir take sings,
+   * from bar line `at` (audio time) onwards.
+   */
+  private followChords(loop: LoopTake | undefined, at: number) {
+    if (!loop?.chords) return;
+    const next = loop.chords.map(chordFromName);
+    if (at <= this.ctx.currentTime || !this.running) {
+      this.chords = next;
+      this.pendingChords = null;
+    } else this.pendingChords = { at, chords: next };
+  }
+
+  private chordsAt(t: number) {
+    if (this.pendingChords && t >= this.pendingChords.at - 0.001) {
+      this.chords = this.pendingChords.chords;
+      this.pendingChords = null;
+    }
+    return this.chords;
+  }
+
+  private loopVoices: Record<string, { src: AudioBufferSourceNode; g: GainNode; start: number; end: number }[]> = {};
 
   /** Play one bar of a loop, its slice chosen by the song's bar. */
-  private loopBar(loop: LoopTake & { buf: AudioBuffer }, t: number, bar: number) {
+  private loopBar(id: PartId, loop: LoopTake & { buf: AudioBuffer }, t: number, bar: number) {
     const barLen = STEP * STEPS_PER_BAR;
-    const offset = (bar % loop.bars) * barLen;
+    const slot = bar % loop.bars;
+    const offset = slot * barLen;
     const fade = 0.006;
+    // The loop's last bar rings on into the next pass with the take's tail.
+    const tail = slot === loop.bars - 1 ? loop.tail ?? 0 : 0;
+    const dur = Math.min(barLen + fade * 2 + tail, loop.buf.duration - offset);
     const src = this.ctx.createBufferSource();
     src.buffer = loop.buf;
     const g = this.ctx.createGain();
     const level = loop.gain ?? 1;
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(level, t + fade);
-    g.gain.setValueAtTime(level, t + barLen);
-    g.gain.linearRampToValueAtTime(0, t + barLen + fade);
-    src.connect(g).connect(this.parts.mercury.gain);
-    src.start(t, offset, barLen + fade * 2);
-    const end = t + barLen + fade * 2;
-    this.loopVoices = this.loopVoices.filter((v) => v.end > this.ctx.currentTime);
-    this.loopVoices.push({ src, g, end });
+    if (!tail) {
+      g.gain.setValueAtTime(level, t + barLen);
+      g.gain.linearRampToValueAtTime(0, t + barLen + fade);
+    }
+    src.connect(g).connect(this.parts[id].gain);
+    src.start(t, offset, dur);
+    const list = (this.loopVoices[id] ?? []).filter((v) => v.end > this.ctx.currentTime);
+    list.push({ src, g, start: t, end: t + dur });
+    this.loopVoices[id] = list;
     for (const h of loop.hits ?? []) {
-      if (h.time >= offset && h.time < offset + barLen) this.say(t + h.time - offset, "mercury", h.text);
+      if (h.time >= offset && h.time < offset + barLen) this.say(t + h.time - offset, id, h.text);
+    }
+    if (id === "apollo") {
+      this.say(t + 0.05, id, slot % 2 ? "ooh" : "ahh");
     }
   }
 
-  private cutLoopAtNextBar() {
+  /** Swap takes at the next bar line. Returns that bar line's time. */
+  private cutLoopAtNextBar(id: PartId) {
     const now = this.ctx.currentTime;
-    if (!this.running) return;
+    if (!this.running) return 0;
     const barLen = STEP * STEPS_PER_BAR;
     const since = Math.max(0, now - this.startTime);
-    const nextBar = this.startTime + Math.ceil(since / barLen) * barLen;
-    // A bar already scheduled for after the next bar line belongs to the old take.
-    for (const v of this.loopVoices) {
-      if (v.end <= now) continue;
-      const startsAfter = v.end - barLen - 0.012 >= nextBar - 0.001;
-      if (startsAfter) {
-        v.g.gain.cancelScheduledValues(now);
-        v.g.gain.setValueAtTime(0, now);
-        try {
-          v.src.stop(now + 0.01);
-        } catch {}
-      }
+    const nextBar = this.startTime + Math.ceil((since + 0.001) / barLen) * barLen;
+    // Bars already scheduled to start at or after the next bar line belong to the old take.
+    for (const v of this.loopVoices[id] ?? []) {
+      if (v.end <= now || v.start < nextBar - 0.001) continue;
+      v.g.gain.cancelScheduledValues(now);
+      v.g.gain.setValueAtTime(0, now);
+      try {
+        v.src.stop(now + 0.01);
+      } catch {}
     }
-    // If the next bar was already scheduled with the old take, schedule the new one.
-    const loop = this.loopTakes[this.variant.mercury];
+    // If the next bar was already scheduled, schedule it again with the new take.
+    const loop = this.loopTakes[id]?.[this.variant[id]];
     if (loop?.buf && this.nextTime > nextBar + 0.001) {
       const bar = Math.round((nextBar - this.startTime) / barLen) % BARS;
-      this.loopBar(loop as LoopTake & { buf: AudioBuffer }, nextBar, bar);
+      this.loopBar(id, loop as LoopTake & { buf: AudioBuffer }, nextBar, bar);
     }
+    return nextBar;
   }
 
   private async loadSamples() {
@@ -447,6 +524,39 @@ export class Choir {
     const offset = !natural && sm.loopStart !== undefined ? Math.max(0, sm.loopStart - 0.1) : 0;
     src.start(t, offset);
     src.stop(end + release * 2);
+  }
+
+  /**
+   * Stone-cathedral impulse: 25 ms pre-delay, sparse early reflections, then a
+   * dense stereo tail whose highs die faster than its lows (about 6.5 s RT60).
+   */
+  private cathedralImpulse() {
+    const rate = this.ctx.sampleRate;
+    const seconds = 7;
+    const len = Math.floor(rate * seconds);
+    const buf = this.ctx.createBuffer(2, len, rate);
+    const pre = Math.floor(rate * 0.025);
+    const rt60 = 6.5;
+    for (let c = 0; c < 2; c++) {
+      const ch = buf.getChannelData(c);
+      // Early reflections off the nave walls.
+      for (let k = 0; k < 14; k++) {
+        const at = pre + Math.floor(rate * (0.008 + Math.random() * 0.09));
+        ch[at] += (Math.random() < 0.5 ? -1 : 1) * (0.5 - k * 0.025);
+      }
+      // Tail: bright noise decaying fast, dark (smoothed) noise decaying slowly.
+      let dark = 0;
+      for (let i = pre; i < len; i++) {
+        const t = (i - pre) / rate;
+        const n = Math.random() * 2 - 1;
+        dark += (n - dark) * 0.08;
+        const fadeIn = Math.min(1, t / 0.08);
+        const bright = n * Math.pow(10, (-3 * t) / (rt60 * 0.45));
+        const low = dark * 3.2 * Math.pow(10, (-3 * t) / rt60);
+        ch[i] += (bright * 0.35 + low) * fadeIn * 0.5;
+      }
+    }
+    return buf;
   }
 
   private impulse(seconds: number, decay: number) {
@@ -544,10 +654,13 @@ export class Choir {
   private schedule(step: number, t: number) {
     const bar = Math.floor(step / STEPS_PER_BAR);
     const s = step % STEPS_PER_BAR;
-    const chord = CHORDS[bar];
+    const chord = this.chordsAt(t)[bar];
 
-    // Apollo
-    for (const [b, st, dur, midi, v, syl] of MELODY) {
+    // Apollo: a choir take, bar by bar; the written melody until one loads.
+    const choir = this.loopTakes.apollo?.[this.variant.apollo];
+    if (choir?.buf) {
+      if (s === 0) this.loopBar("apollo", choir as LoopTake & { buf: AudioBuffer }, t, bar);
+    } else for (const [b, st, dur, midi, v, syl] of MELODY) {
       if (b !== bar || st !== s) continue;
       const len = dur * STEP;
       this.lead.vowel(t, "u", 0);
@@ -604,9 +717,9 @@ export class Choir {
 
     // Mercury: an ElevenLabs loop, played one bar at a time in step with the
     // song, or the one-shot kit (the last take).
-    const loop = this.loopTakes[this.variant.mercury];
+    const loop = this.loopTakes.mercury?.[this.variant.mercury];
     if (loop) {
-      if (s === 0 && loop.buf) this.loopBar(loop as LoopTake & { buf: AudioBuffer }, t, bar);
+      if (s === 0 && loop.buf) this.loopBar("mercury", loop as LoopTake & { buf: AudioBuffer }, t, bar);
     } else if (this.parts.mercury.on) {
       const ch = (bar === BARS - 1 ? FILL : GROOVE)[s];
       if (sm) {

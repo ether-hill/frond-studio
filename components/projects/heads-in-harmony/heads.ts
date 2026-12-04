@@ -23,7 +23,7 @@ export const HEADS: Head[] = [
   {
     id: "apollo",
     name: "Apollo",
-    part: "Lead melody",
+    part: "Angelic choir",
     domain: "music and the sun",
     img: "/heads-in-harmony/apollo.webp",
     aspect: 431 / 760,

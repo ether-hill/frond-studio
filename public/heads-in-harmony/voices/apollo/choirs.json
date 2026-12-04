@@ -1,0 +1,53 @@
+[
+ {
+  "file": "apollo/choir1.mp3",
+  "take": 1,
+  "bars": 8,
+  "tail": 1.5,
+  "gain": 0.871,
+  "chords": [
+   "Dmaj7",
+   "Bm",
+   "D",
+   "A",
+   "Em",
+   "D6",
+   "F#m7",
+   "A7"
+  ]
+ },
+ {
+  "file": "apollo/choir2.mp3",
+  "take": 2,
+  "bars": 8,
+  "tail": 1.5,
+  "gain": 0.861,
+  "chords": [
+   "D",
+   "A7",
+   "F#m",
+   "A",
+   "Dmaj7",
+   "A7",
+   "G6",
+   "Dmaj7"
+  ]
+ },
+ {
+  "file": "apollo/choir3.mp3",
+  "take": 3,
+  "bars": 8,
+  "tail": 1.5,
+  "gain": 1.216,
+  "chords": [
+   "Dmaj7",
+   "Bm7",
+   "Dmaj7",
+   "Bm7",
+   "Dmaj7",
+   "Bm7",
+   "D",
+   "D"
+  ]
+ }
+]
