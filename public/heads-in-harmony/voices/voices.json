@@ -1,0 +1,50 @@
+{
+ "lead_loo": {
+  "file": "lead_loo.wav",
+  "midi": 57.04,
+  "loopStart": 1.0101,
+  "loopEnd": 2.3336
+ },
+ "lead_lah": {
+  "file": "lead_lah.wav",
+  "midi": 55.95,
+  "loopStart": 1.0333,
+  "loopEnd": 1.9969
+ },
+ "pad": {
+  "file": "pad.wav",
+  "midi": 63.97,
+  "loopStart": 0.5921,
+  "loopEnd": 1.7647
+ },
+ "chant": {
+  "file": "chant.wav",
+  "midi": 37.93,
+  "loopStart": 2.1014,
+  "loopEnd": 4.1447
+ },
+ "bass": {
+  "file": "bass.wav",
+  "midi": 40.8
+ },
+ "glock": {
+  "file": "glock.wav",
+  "midi": 81.04
+ },
+ "bells": {
+  "file": "bells.wav"
+ },
+ "kick": {
+  "file": "kick.wav"
+ },
+ "snare": {
+  "file": "snare.wav"
+ },
+ "hat": {
+  "file": "hat.wav"
+ },
+ "hat_open": {
+  "file": "hat_open.wav"
+ },
+ "_source": "Generated with ElevenLabs sound generation for Heads in Harmony; pitches measured and loops prepared offline."
+}
