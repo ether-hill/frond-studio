@@ -166,6 +166,47 @@ class FormantVoice {
 // The engine
 // ---------------------------------------------------------------------------
 
+type LoopTake = {
+  file: string;
+  bars: number;
+  take: number;
+  gain?: number;
+  buf?: AudioBuffer;
+  loading?: Promise<void>;
+  hits?: { time: number; text: string }[];
+};
+
+/** Find the beatbox hits in a loop, so their syllables float on time. */
+function findHits(buf: AudioBuffer) {
+  const x = buf.getChannelData(0);
+  const sr = buf.sampleRate;
+  const hop = Math.round(sr * 0.01);
+  const energy: number[] = [];
+  const zcr: number[] = [];
+  for (let i = 0; i + hop * 2 < x.length; i += hop) {
+    let e = 0;
+    let z = 0;
+    for (let j = i; j < i + hop * 2; j++) {
+      e += x[j] * x[j];
+      if (j > i && x[j] >= 0 !== x[j - 1] >= 0) z++;
+    }
+    energy.push(Math.sqrt(e / (hop * 2)));
+    zcr.push(z / (hop * 2));
+  }
+  const max = Math.max(...energy);
+  const hits: { time: number; text: string }[] = [];
+  let last = -1;
+  for (let k = 3; k < energy.length; k++) {
+    const prev = Math.max(energy[k - 1], energy[k - 2], energy[k - 3]) + 1e-4;
+    if (energy[k] > max * 0.3 && energy[k] / prev > 1.8 && k - last > 14) {
+      const z = zcr[k] * sr;
+      hits.push({ time: k * 0.01, text: z > 4000 ? "ts" : z > 1500 ? "k" : "b" });
+      last = k;
+    }
+  }
+  return hits;
+}
+
 type SampleInfo = { file: string; midi?: number; loopStart?: number; loopEnd?: number };
 type Sample = SampleInfo & { buf: AudioBuffer };
 
@@ -196,6 +237,10 @@ export class Choir {
 
   /** Syllables to float from each head, in audio time. Drained by the UI. */
   readonly syllables: Syllable[] = [];
+
+  /** Mercury's takes: ElevenLabs loops, then the one-shot kit. */
+  private loopTakes: LoopTake[] = [];
+  private variant: Record<PartId, number> = { apollo: 0, ceres: 0, mercury: 0, minerva: 0, bacchus: 0, diana: 0 };
 
   constructor() {
     const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -257,6 +302,106 @@ export class Choir {
     this.drone[1].pitch(ctx.currentTime, 45, 0);
     this.bass = new FormantVoice(ctx, this.parts.bacchus.gain, 0.9, 6, 6);
     void this.loadSamples();
+    void this.loadLoops();
+  }
+
+  // ---- takes -------------------------------------------------------------
+
+  /** Take labels for a head; one entry means there is nothing to cycle. */
+  takes(id: PartId): string[] {
+    if (id !== "mercury") return ["Take 1"];
+    return [...this.loopTakes.map((l) => `Loop ${l.take}`), "Kit"];
+  }
+
+  takeIndex(id: PartId) {
+    return this.variant[id];
+  }
+
+  /** Choose a take. Loads it if needed; it comes in at the next bar. */
+  async setTake(id: PartId, index: number) {
+    const n = this.takes(id).length;
+    this.variant[id] = ((index % n) + n) % n;
+    const loop = id === "mercury" ? this.loopTakes[this.variant[id]] : undefined;
+    if (loop && !loop.buf) await this.fetchLoop(loop);
+    // Stop the bar now playing at the next bar line; the new take starts there.
+    if (id === "mercury") this.cutLoopAtNextBar();
+  }
+
+  private async loadLoops() {
+    try {
+      const list = (await (await fetch("/heads-in-harmony/voices/mercury/loops.json")).json()) as LoopTake[];
+      this.loopTakes = list;
+      if (this.variant.mercury > list.length) this.variant.mercury = 0;
+      const first = this.loopTakes[this.variant.mercury];
+      if (first) await this.fetchLoop(first);
+      this.onTakes?.();
+    } catch {
+      this.loopTakes = [];
+    }
+  }
+
+  /** Called when a head's list of takes changes (the loops arrive). */
+  onTakes?: () => void;
+
+  private async fetchLoop(loop: LoopTake) {
+    if (loop.buf || loop.loading) return loop.loading;
+    loop.loading = (async () => {
+      const data = await (await fetch("/heads-in-harmony/voices/" + loop.file)).arrayBuffer();
+      loop.buf = await this.ctx.decodeAudioData(data);
+      loop.hits = findHits(loop.buf);
+    })();
+    return loop.loading;
+  }
+
+  private loopVoices: { src: AudioBufferSourceNode; g: GainNode; end: number }[] = [];
+
+  /** Play one bar of a loop, its slice chosen by the song's bar. */
+  private loopBar(loop: LoopTake & { buf: AudioBuffer }, t: number, bar: number) {
+    const barLen = STEP * STEPS_PER_BAR;
+    const offset = (bar % loop.bars) * barLen;
+    const fade = 0.006;
+    const src = this.ctx.createBufferSource();
+    src.buffer = loop.buf;
+    const g = this.ctx.createGain();
+    const level = loop.gain ?? 1;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(level, t + fade);
+    g.gain.setValueAtTime(level, t + barLen);
+    g.gain.linearRampToValueAtTime(0, t + barLen + fade);
+    src.connect(g).connect(this.parts.mercury.gain);
+    src.start(t, offset, barLen + fade * 2);
+    const end = t + barLen + fade * 2;
+    this.loopVoices = this.loopVoices.filter((v) => v.end > this.ctx.currentTime);
+    this.loopVoices.push({ src, g, end });
+    for (const h of loop.hits ?? []) {
+      if (h.time >= offset && h.time < offset + barLen) this.say(t + h.time - offset, "mercury", h.text);
+    }
+  }
+
+  private cutLoopAtNextBar() {
+    const now = this.ctx.currentTime;
+    if (!this.running) return;
+    const barLen = STEP * STEPS_PER_BAR;
+    const since = Math.max(0, now - this.startTime);
+    const nextBar = this.startTime + Math.ceil(since / barLen) * barLen;
+    // A bar already scheduled for after the next bar line belongs to the old take.
+    for (const v of this.loopVoices) {
+      if (v.end <= now) continue;
+      const startsAfter = v.end - barLen - 0.012 >= nextBar - 0.001;
+      if (startsAfter) {
+        v.g.gain.cancelScheduledValues(now);
+        v.g.gain.setValueAtTime(0, now);
+        try {
+          v.src.stop(now + 0.01);
+        } catch {}
+      }
+    }
+    // If the next bar was already scheduled with the old take, schedule the new one.
+    const loop = this.loopTakes[this.variant.mercury];
+    if (loop?.buf && this.nextTime > nextBar + 0.001) {
+      const bar = Math.round((nextBar - this.startTime) / barLen) % BARS;
+      this.loopBar(loop as LoopTake & { buf: AudioBuffer }, nextBar, bar);
+    }
   }
 
   private async loadSamples() {
@@ -457,8 +602,12 @@ export class Choir {
     void step;
     const sm = this.samples;
 
-    // Mercury
-    if (this.parts.mercury.on) {
+    // Mercury: an ElevenLabs loop, played one bar at a time in step with the
+    // song, or the one-shot kit (the last take).
+    const loop = this.loopTakes[this.variant.mercury];
+    if (loop) {
+      if (s === 0 && loop.buf) this.loopBar(loop as LoopTake & { buf: AudioBuffer }, t, bar);
+    } else if (this.parts.mercury.on) {
       const ch = (bar === BARS - 1 ? FILL : GROOVE)[s];
       if (sm) {
         if (ch === "k") {

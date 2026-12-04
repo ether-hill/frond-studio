@@ -90,8 +90,14 @@
   display: flex;
   align-items: flex-start;
 }
-.cluster .head + .head {
+.cluster .slot + .slot {
   margin-left: calc(var(--d) * -0.1);
+}
+.slot {
+  position: relative;
+  flex: none;
+  width: var(--d);
+  translate: 0 calc(var(--drop) * var(--d));
 }
 
 /* ---- central panel ---- */
@@ -237,7 +243,6 @@
   background: none;
   cursor: pointer;
   color: inherit;
-  translate: 0 calc(var(--drop) * var(--d));
   -webkit-tap-highlight-color: transparent;
 }
 .disc {
@@ -461,6 +466,70 @@
   color: var(--ink-faint);
 }
 
+/* Back / next arrows under a head, for cycling its takes. */
+.takes {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--d) * 1.92 - 6px);
+  translate: -50% 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.takeBtn {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(60, 45, 25, 0.3);
+  background: rgba(245, 239, 228, 0.75);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+.takeBtn svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.takeBtn:hover {
+  background: #fff;
+  border-color: var(--ink);
+}
+.takeBtn:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.takeLabel {
+  min-width: 66px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 600;
+  font-size: 0.95rem;
+  line-height: 1;
+  color: var(--ink);
+}
+.takeLabel small {
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-style: normal;
+  font-weight: 400;
+  font-size: 8.5px;
+  letter-spacing: 0.14em;
+  color: var(--ink-faint);
+}
+
 /* ---- message + controls ---- */
 .message {
   position: relative;
@@ -617,11 +686,13 @@
   .ovalTitle {
     font-size: calc(var(--d) * 0.2);
   }
-  .cluster .head + .head {
+  .cluster .slot + .slot {
     margin-left: calc(var(--d) * -0.04);
   }
   .head {
     height: calc(var(--d) * 1.98);
+  }
+  .slot {
     translate: 0 calc(var(--drop) * var(--d) * 0.5);
   }
   .rays {

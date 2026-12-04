@@ -58,6 +58,27 @@ export default function HeadsInHarmony() {
   );
   const count = PART_IDS.filter((id) => on[id]).length;
 
+  // Takes per head (back / next arrows). Mercury's loops are listed by the
+  // manifest; the one-shot kit is always the last take.
+  const [takes, setTakes] = useState<Record<PartId, string[]>>(
+    () => Object.fromEntries(PART_IDS.map((id) => [id, ["Take 1"]])) as Record<PartId, string[]>,
+  );
+  const [take, setTake] = useState<Record<PartId, number>>(
+    () => Object.fromEntries(PART_IDS.map((id) => [id, 0])) as Record<PartId, number>,
+  );
+  const [loadingTake, setLoadingTake] = useState<PartId | null>(null);
+  const takeRef = useRef(take);
+  takeRef.current = take;
+
+  useEffect(() => {
+    fetch("/heads-in-harmony/voices/mercury/loops.json")
+      .then((r) => r.json())
+      .then((list: { take: number }[]) =>
+        setTakes((prev) => ({ ...prev, mercury: [...list.map((l) => `Loop ${l.take}`), "Kit"] })),
+      )
+      .catch(() => {});
+  }, []);
+
   const stageRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const headRefs = useRef<Partial<Record<PartId, HTMLButtonElement>>>({});
@@ -67,7 +88,11 @@ export default function HeadsInHarmony() {
   countRef.current = count;
 
   const getChoir = useCallback(() => {
-    if (!choirRef.current) choirRef.current = new Choir();
+    if (!choirRef.current) {
+      const choir = new Choir();
+      choirRef.current = choir;
+      for (const id of PART_IDS) if (takeRef.current[id]) void choir.setTake(id, takeRef.current[id]);
+    }
     return choirRef.current;
   }, []);
 
@@ -79,6 +104,24 @@ export default function HeadsInHarmony() {
       setOn((prev) => ({ ...prev, [id]: next }));
     },
     [getChoir],
+  );
+
+  const cycle = useCallback(
+    async (id: PartId, dir: 1 | -1) => {
+      const n = takes[id].length;
+      const next = (((takeRef.current[id] + dir) % n) + n) % n;
+      setTake((prev) => ({ ...prev, [id]: next }));
+      const choir = getChoir();
+      setLoadingTake(id);
+      try {
+        await choir.setTake(id, next);
+      } finally {
+        setLoadingTake((cur) => (cur === id ? null : cur));
+      }
+      // Hearing it is the point: wake the head if it is silent.
+      if (!choir.isOn(id)) toggle(id, true);
+    },
+    [takes, getChoir, toggle],
   );
 
   const all = useCallback(
@@ -244,7 +287,18 @@ export default function HeadsInHarmony() {
         <div className={s.row}>
           <div className={s.cluster}>
             {left.map((h) => (
-              <HeadButton key={h.id} head={h} on={on[h.id]} onToggle={toggle} headRefs={headRefs} sylRefs={sylRefs} />
+              <HeadButton
+                key={h.id}
+                head={h}
+                on={on[h.id]}
+                onToggle={toggle}
+                headRefs={headRefs}
+                sylRefs={sylRefs}
+                takes={takes[h.id]}
+                take={take[h.id]}
+                loading={loadingTake === h.id}
+                onCycle={cycle}
+              />
             ))}
           </div>
 
@@ -285,7 +339,18 @@ export default function HeadsInHarmony() {
 
           <div className={s.cluster}>
             {right.map((h) => (
-              <HeadButton key={h.id} head={h} on={on[h.id]} onToggle={toggle} headRefs={headRefs} sylRefs={sylRefs} />
+              <HeadButton
+                key={h.id}
+                head={h}
+                on={on[h.id]}
+                onToggle={toggle}
+                headRefs={headRefs}
+                sylRefs={sylRefs}
+                takes={takes[h.id]}
+                take={take[h.id]}
+                loading={loadingTake === h.id}
+                onCycle={cycle}
+              />
             ))}
           </div>
         </div>
@@ -344,10 +409,18 @@ function HeadButton({
   onToggle,
   headRefs,
   sylRefs,
+  takes,
+  take,
+  loading,
+  onCycle,
 }: {
   head: Head;
   on: boolean;
   onToggle: (id: PartId) => void;
+  takes: string[];
+  take: number;
+  loading: boolean;
+  onCycle: (id: PartId, dir: 1 | -1) => void;
   headRefs: React.MutableRefObject<Partial<Record<PartId, HTMLButtonElement>>>;
   sylRefs: React.MutableRefObject<Partial<Record<PartId, HTMLSpanElement>>>;
 }) {
@@ -361,6 +434,7 @@ function HeadButton({
     "--mw": h.mouth.w,
   } as CSSProperties;
   return (
+    <div className={s.slot} style={{ "--drop": h.drop } as CSSProperties}>
     <button
       type="button"
       ref={(el) => {
@@ -396,6 +470,27 @@ function HeadButton({
         {h.key}
       </span>
     </button>
+    {takes.length > 1 && (
+      <div className={s.takes} style={{ "--ink": h.ink } as CSSProperties}>
+        <button type="button" className={s.takeBtn} aria-label={`${h.name}: previous take`} onClick={() => onCycle(h.id, -1)}>
+          <svg viewBox="0 0 12 12" aria-hidden>
+            <path d="M7.5 2.5 4 6l3.5 3.5" />
+          </svg>
+        </button>
+        <span className={s.takeLabel} aria-live="polite">
+          {loading ? "Loading…" : takes[take]}
+          <small>
+            {take + 1}/{takes.length}
+          </small>
+        </span>
+        <button type="button" className={s.takeBtn} aria-label={`${h.name}: next take`} onClick={() => onCycle(h.id, 1)}>
+          <svg viewBox="0 0 12 12" aria-hidden>
+            <path d="M4.5 2.5 8 6l-3.5 3.5" />
+          </svg>
+        </button>
+      </div>
+    )}
+    </div>
   );
 }
 

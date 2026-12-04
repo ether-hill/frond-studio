@@ -1,0 +1,38 @@
+[
+ {
+  "file": "mercury/loop1.wav",
+  "bars": 4,
+  "gain": 1.821,
+  "take": 1
+ },
+ {
+  "file": "mercury/loop2.wav",
+  "bars": 4,
+  "gain": 1.461,
+  "take": 2
+ },
+ {
+  "file": "mercury/loop3.wav",
+  "bars": 4,
+  "gain": 1.907,
+  "take": 3
+ },
+ {
+  "file": "mercury/loop4.wav",
+  "bars": 4,
+  "gain": 0.994,
+  "take": 4
+ },
+ {
+  "file": "mercury/loop5.wav",
+  "bars": 4,
+  "gain": 1.04,
+  "take": 5
+ },
+ {
+  "file": "mercury/loop6.wav",
+  "bars": 4,
+  "gain": 1.165,
+  "take": 6
+ }
+]
