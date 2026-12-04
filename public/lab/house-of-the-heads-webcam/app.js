@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { FilesetResolver, FaceLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/vision_bundle.mjs";
+import { FilesetResolver, FaceLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/vision_bundle.mjs";
 import { MeshoptDecoder } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/meshopt_decoder.module.js";
 import { CANON_XYZ } from "./canonical-face-3d.js";
 
@@ -13,7 +13,7 @@ const Q=new URLSearchParams(location.search);
 // Picker order. The texts are the museum's own, from embassyofthefreemind.com/house-with-the-heads.
 const HEADS=[
  {id:"bacchus",looks:true,name:"Bacchus",greek:"Dionysus",text:"is the god of wine, festivity, ecstasy, intoxication, and drunkenness. In ancient times, he taught people to cultivate fruit trees, particularly grapevines, thereby bringing civilization to humanity. He governs chaotic pleasure and even madness. He also symbolizes inspiration in art. He is considered the counterpart of Apollo, who represents reason and order."},
- {id:"ceres",name:"Ceres",greek:"Demeter",looks:true,text:"is the goddess of agriculture. She is also associated with fertility and motherhood. The sheaves of grain in her hair be seen as a symbol of potential and growth. A powerful, protective maternal force, she takes on the god of the underworld himself to get her daughter back, which, according to the myth, brought about the seasons."},
+ {id:"ceres",name:"Ceres",greek:"Demeter",looks:true,facade:"ceresstone",text:"is the goddess of agriculture. She is also associated with fertility and motherhood. The sheaves of grain in her hair be seen as a symbol of potential and growth. A powerful, protective maternal force, she takes on the god of the underworld himself to get her daughter back, which, according to the myth, brought about the seasons."},
  {id:"dianna",looks:true,name:"Diana",greek:"Artemis",text:"is the goddess of hunting, wild nature, birth, and the moon. She is also the protector of chastity. She is complementary to her twin brother Apollo, who is associated with the sun. She is associated with boundaries, like the boundary between the material world and the underworld"},
  {id:"mercury",looks:true,name:"Mercury",greek:"Hermes",text:"is the god of trade, travellers, thieves, and profit. He is the messenger of the gods and, in that capacity, can go anywhere, from Mount Olympus to the underworld. Therefore, he also acts as a psychopomp, someone who guides newly deceased souls into the afterlife. Additionally, he is associated with eloquence."},
  {id:"minerva",name:"Minerva",greek:"Pallas Athena",spin:"minerva-spin",text:"is the symbol of the divine power of reason, the human spirit, and wisdom. She was also revered as the goddess of justice and law. Ingenuity is one of her other aspects; as such, she is the patron of crafts(wo)men and artists. She also governs battle strategy, where her wisdom can be applied in a cold, calculating way, leading soldiers to victory."},
@@ -176,7 +176,7 @@ void main(){
         if(qy>vA&&qy<yl+.12){vec4 lid=px(e.xy+ex*qx*r.x+de*(vA+(min(qy,yl)-vA)*(v0-vA)/(yl-vA))*r.y);col=mix(lid,col,smoothstep(yl-.02,yl+.12,qy));}}}
     float t=dot(p-mL,ex)/w,lipS=4.*t*(1.-t)*dot(mid-c,dn),sd=dot(p-c,dn)-lipS,chinD=dot(chin-c,dn);
     float wx=smoothstep(-.06,.3,t)*smoothstep(1.06,.7,t),g=open*wx;
-    if(g>.0005&&sd>0.&&sd<chinD*1.9){
+    if(open>.0005&&sd>0.&&sd<chinD*1.9&&abs(t-.5)<1.4){
       if(sd<g&&t>0.&&t<1.){
         // inside the mouth, all in the head's own material: a row of upper teeth under the lip, a hint of lower teeth,
         // the tongue as a low mound, shadow behind. Teeth only show once the mouth is properly open.
@@ -189,7 +189,8 @@ void main(){
         else if(in8>.5&&g-sd<hl)cc=mix(cc,tooth*(.56+.05*sep),show*.9);
         if(hasOpen>.5)cc=tooth*mix(.16,.07,d);/* the carved mouth takes over once it is open enough to see inside: until then, just shadow */
         col=vec4(pow(cc*mix(.3,1.,smoothstep(.12*w,.34*w,g)),vec3(2.2)),1.);   // a mouth only just open is simply dark inside
-      }else col=px(p-dn*g*smoothstep(chinD*1.9,chinD*1.05,sd));   // the lower lip and chin drop with the jaw
+      }else{float lat=smoothstep(2.6,1.1,abs(t-.5)*2.),J=open*lat;   // below the lips the whole jaw drops, not just the strip under the mouth
+        col=px(p-dn*mix(g,J,smoothstep(0.,chinD*.5,sd-g))*smoothstep(chinD*1.9,chinD*1.05,sd));}   // the lower lip and chin drop with the jaw
     }
     if(hasOpen>.5){
       // A properly carved open mouth exists for this material (a second film, mouth wide open, and where its lips and chin
@@ -199,9 +200,10 @@ void main(){
       vec2 cO=(oL+oR)*.5,axO=oR-oL;float wO=length(axO);vec2 exO=axO/wO,dO=oChin-(oU+oLo)*.5;dO=normalize(dO-exO*dot(dO,exO));
       float tO=dot(p-oL,exO)/wO,arc=clamp(4.*tO*(1.-tO),0.,1.),sO=dot(p-cO,dO)-arc*dot(oU-cO,dO),G=dot(oLo-oU,dO)*pow(arc,.7),chO=dot(oChin-cO,dO);
       float a=openAmt;vec2 src=p;
-      if(sO>0.)src=p+dO*(sO<a*G?sO/max(a,.03)-sO:G*(1.-a)*smoothstep(chO*1.9,chO*1.,sO));
+      float Jo=dot(oLo-oU,dO)*smoothstep(2.6,1.1,abs(tO-.5)*2.);   // the jaw as a whole, wider than the lips
+      if(sO>0.)src=p+dO*(sO<a*G?sO/max(a,.03)-sO:mix(G,Jo,smoothstep(0.,chO*.5,sO-a*G))*(1.-a)*smoothstep(chO*1.9,chO*1.,sO));
       vec2 q=vec2(dot(p-cO,exO)/(wO*1.9),(dot(p-cO,dO)-chO*.5)/(chO*1.8));
-      col=mix(col,pxo(src),smoothstep(.4,.6,a)*smoothstep(1.,.72,length(q)));
+      col=mix(col,pxo(src),smoothstep(.2,.3,a)*smoothstep(1.,.72,length(q)));
     }
   }
   gl_FragColor=vec4(mix(bg,col.rgb,col.a),1.);
@@ -210,7 +212,7 @@ void main(){
 let spinMesh=null,spinMat;
 // The turntable face follows the wearer's the same way the relief heads do: every point of the picture near the face rides
 // the face landmarks around it. Where the landmarks are in each frame of the film was measured once (minerva-spin.lm.bin).
-const SPIN_GRID=110,SPIN_K=6;
+const SPIN_GRID=160,SPIN_K=6;
 function spinWarp(sp,k){
   const M=sp.meta,off=spinMesh.geometry.attributes.aOff,o=off.array;if(sp.touched){for(const v of sp.touched)o[v*2]=o[v*2+1]=0;sp.touched=null;}
   const row=sp.lm&&M.lm?M.lm.index[k]:-1;if(row<0){off.needsUpdate=true;return;}
@@ -218,7 +220,7 @@ function spinWarp(sp,k){
   let c=sp.cacheW.get(k);
   if(!c){   // which landmarks each grid point follows in this frame, and how strongly (falls away to nothing outside the face)
     let x0=1,x1=0,y0=1,y1=0;for(let i=0;i<NF;i++){const x=F[P+i*2],y=F[P+i*2+1];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}
-    const sg=.022,pad=sg*2.6,n=SPIN_GRID+1,vi=[],li=[],w=[];
+    const sg=.019,pad=sg*2.8,n=SPIN_GRID+1,vi=[],li=[],w=[];
     for(let r=Math.max(0,Math.floor((y0-pad)*SPIN_GRID));r<=Math.min(SPIN_GRID,Math.ceil((y1+pad)*SPIN_GRID));r++)
       for(let q=Math.max(0,Math.floor((x0-pad)*SPIN_GRID));q<=Math.min(SPIN_GRID,Math.ceil((x1+pad)*SPIN_GRID));q++){
         const u=q/SPIN_GRID,v=r/SPIN_GRID,best=[];
@@ -361,7 +363,7 @@ function placeSpin(dt){
   if(a){u.mL.value.set(a[0],a[1]);u.mR.value.set(a[2],a[3]);u.lipU.value.set(a[4],a[5]);u.lipL.value.set(a[6],a[7]);u.chin.value.set(a[8],a[9]);
     u.eyeA.value.set(a[10],a[11],a[12],a[13]);u.eyeB.value.set(a[14],a[15],a[16],a[17]);
     const w=Math.hypot(a[2]-a[0],a[3]-a[1]),side=Math.max(0,Math.min(1,(52-Math.abs(a[18]))/22));   // from the side the mouth can no longer be opened cleanly
-    u.open.value=Math.min(1.1,Math.max(0,lipGapCm-.3)/4.3)*w*side;const oa=Math.min(1,Math.max(0,(lipGapCm-.3)/2.4))*Math.max(0,Math.min(1,(58-Math.abs(a[18]))/8));u.openAmt.value+=(oa-u.openAmt.value)*Math.min(1,dt*18);u.blink.value.set(blinkNow[0],blinkNow[1]);}
+    u.open.value=Math.min(1.1,Math.max(0,lipGapCm-.3)/4.3)*w*side;const hasO=spinMat.uniforms.hasOpen.value>.5;const oa=Math.min(1,Math.max(0,(lipGapCm-.3)/2.4))*Math.max(0,Math.min(1,(58-Math.abs(a[18]))/8));u.openAmt.value+=(oa-u.openAmt.value)*Math.min(1,dt*18);if(hasO)u.open.value=u.openAmt.value*.87*w;u.blink.value.set(blinkNow[0],blinkNow[1]);}
   u.tooth.value.fromArray(mode.mat==="stone"?[.8,.78,.74]:[.93,.93,.92]);
   // size and place: the bust's bounds over the whole turn fill the view; roll with the wearer
   const sec=mode.layout==="sections",b=M.bbox,bh=b[3]-b[2],bw=b[1]-b[0],S=(sec?Math.min(.84*vH/bh,.8*vW/bw)*Math.min(1.15,Math.max(.75,follow.k)):Math.min(.8*vH/bh,.78*vW/bw)*look.size/1.08*follow.k),lean=sec?.25:1;
@@ -405,7 +407,7 @@ async function showHead(i){
 // ============================================================================
 let faceLM=null;
 async function initMP(){
-  const vis=await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/wasm");
+  const vis=await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/wasm");
   const o={baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task"},runningMode:"VIDEO",numFaces:1,outputFaceBlendshapes:true,outputFacialTransformationMatrixes:true,minFaceDetectionConfidence:.35,minFacePresenceConfidence:.35,minTrackingConfidence:.35};
   try{faceLM=await FaceLandmarker.createFromOptions(vis,{...o,baseOptions:{...o.baseOptions,delegate:"GPU"}})}catch{faceLM=await FaceLandmarker.createFromOptions(vis,o)}
 }
@@ -594,6 +596,65 @@ function placeHead(){
 const I3=new Float32Array([1,0,0,0,1,0,0,0,1]);
 function relaxPose(dt){const w=logR(I3,R),k=Math.min(1,dt*3);w[0]*=k;w[1]*=k;w[2]*=k;rodrigues(w,R,Rtmp);R.set(Rtmp);}
 
+// --- Performances: record a face (and voice) once, play it back on any head, save it, export it as a video ---
+const PF=1+9+3+2+1+NF*3;   // per frame: time | head rotation | follow x,y,k | blink L,R | lip gap | landmark offsets
+const perf={rec:false,play:false,frames:[],t0:0,i:0,audio:null,audioBlob:null,mr:null,chunks:[],onEnd:null};
+function perfCapture(now){const f=new Float32Array(PF);f[0]=(now-perf.t0)/1000;f.set(R,1);f[10]=follow.x;f[11]=follow.y;f[12]=follow.k;f[13]=blinkNow[0];f[14]=blinkNow[1];f[15]=lipGapCm;
+  for(let i=0;i<NF;i++){f[16+i*3]=dispBase[i*4];f[17+i*3]=dispBase[i*4+1];f[18+i*3]=dispBase[i*4+2];}perf.frames.push(f);}
+function perfApply(now){   // put the recorded face in place of the live one
+  const t=perf.audio&&!perf.audio.paused?perf.audio.currentTime:(now-perf.t0)/1000,F=perf.frames;
+  while(perf.i<F.length-1&&F[perf.i+1][0]<=t)perf.i++;
+  const f=F[perf.i];R.set(f.subarray(1,10));follow.x=f[10];follow.y=f[11];follow.k=f[12];blinkNow[0]=f[13];blinkNow[1]=f[14];lipGapCm=f[15];
+  for(let i=0;i<NF;i++){dispBase[i*4]=f[16+i*3];dispBase[i*4+1]=f[17+i*3];dispBase[i*4+2]=f[18+i*3];}
+  pose=euler();tracking=tracked=true;
+  if(perf.i>=F.length-1&&t>F[F.length-1][0]+.15)perfStop();
+}
+async function perfRecord(){
+  perfStop();perf.frames=[];perf.audioBlob=null;perf.chunks=[];
+  try{const st=await navigator.mediaDevices.getUserMedia({audio:true});perf.mr=new MediaRecorder(st);
+    perf.mr.ondataavailable=e=>{if(e.data.size)perf.chunks.push(e.data);};
+    perf.mr.onstop=()=>{perf.audioBlob=new Blob(perf.chunks,{type:perf.mr.mimeType});st.getTracks().forEach(t=>t.stop());perfUI();};
+    perf.mr.start();}catch{perf.mr=null;}   // no microphone: the face is still recorded, without sound
+  perf.t0=performance.now();perf.rec=true;perfUI();
+}
+function perfStop(){
+  if(perf.rec){perf.rec=false;if(perf.mr&&perf.mr.state!=="inactive")perf.mr.stop();}
+  if(perf.play){perf.play=false;if(perf.audio)perf.audio.pause();const cb=perf.onEnd;perf.onEnd=null;if(cb)cb();}
+  perfUI();
+}
+function perfPlay(){
+  if(!perf.frames.length)return;perfStop();perf.i=0;perf.t0=performance.now();perf.play=true;
+  if(perf.audioBlob){if(!perf.audio){perf.audio=new Audio();}perf.audio.src=URL.createObjectURL(perf.audioBlob);perf.audio.currentTime=0;perf.audio.play().catch(()=>{});}
+  perfUI();
+}
+function perfSave(){   // one file: a small header, the frames, then the sound
+  const n=perf.frames.length;if(!n)return;const all=new Float32Array(n*PF);perf.frames.forEach((f,i)=>all.set(f,i*PF));
+  const head=new TextEncoder().encode(JSON.stringify({v:1,stride:PF,n,audioType:perf.audioBlob?.type||""})),len=new Uint32Array([head.length]);
+  const pad=new Uint8Array((4-head.length%4)%4);
+  perfDownload(new Blob([len,head,pad,all,perf.audioBlob||new Blob()]),"performance.hhperf");
+}
+async function perfLoad(src){
+  const buf=src instanceof Blob?await src.arrayBuffer():await fetch(src).then(r=>r.arrayBuffer()),hl=new Uint32Array(buf,0,1)[0];
+  const h=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,hl))),o=4+hl+(4-hl%4)%4,all=new Float32Array(buf.slice(o,o+h.n*h.stride*4));
+  perfStop();perf.frames=[];for(let i=0;i<h.n;i++)perf.frames.push(all.subarray(i*h.stride,(i+1)*h.stride));
+  const a=buf.slice(o+h.n*h.stride*4);perf.audioBlob=a.byteLength?new Blob([a],{type:h.audioType}):null;perfUI();
+}
+function perfDownload(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
+function perfVideo(){   // play the performance once and record the picture with its sound
+  if(!perf.frames.length||mode.layout==="sections")return;
+  const stream=ren.domElement.captureStream(30);
+  if(perf.audioBlob){if(!perf.audio)perf.audio=new Audio();
+    if(!perf.ctx){perf.ctx=new AudioContext();perf.dest=perf.ctx.createMediaStreamDestination();const n=perf.ctx.createMediaElementSource(perf.audio);n.connect(perf.dest);n.connect(perf.ctx.destination);}
+    perf.ctx.resume();perf.dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));}
+  const type=["video/mp4;codecs=avc1","video/webm;codecs=vp9","video/webm"].find(t=>MediaRecorder.isTypeSupported(t)),mr=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:12e6}),parts=[];
+  mr.ondataavailable=e=>{if(e.data.size)parts.push(e.data);};mr.onstop=()=>perfDownload(new Blob(parts,{type}),"house-with-the-heads."+(type.includes("mp4")?"mp4":"webm"));
+  mr.start();perfPlay();perf.onEnd=()=>setTimeout(()=>mr.stop(),200);
+}
+function perfUI(){const b=$("perf");if(!b)return;const has=perf.frames.length>0;
+  $("pf-rec").textContent=perf.rec?"Stop recording":"Record";$("pf-play").textContent=perf.play?"Stop":"Play";
+  $("pf-play").disabled=!has||perf.rec;$("pf-save").disabled=!has||perf.rec;$("pf-video").disabled=!has||perf.rec||perf.play;
+  const secs=has?perf.frames[perf.frames.length-1][0]:0;$("pf-info").textContent=perf.rec?"Recording…":has?`${secs.toFixed(1)} s recorded`:"";}
+
 // --- Render loop ---
 let dtNow=.016,tracking=false,lastT=0,noFace=0,frames=0,lastPerf=0,fps=0,pose={yaw:0,pitch:0,roll:0};
 function render(now){
@@ -619,6 +680,7 @@ function render(now){
       if(noFace>60&&!statusEl.textContent){statusEl.textContent="Bring your face in front of the camera";statusEl.dataset.k="noface";}}
     updateFollow(false,dt);
   }
+  if(perf.play)perfApply(now);else if(perf.rec)perfCapture(now);
   if(mode.layout==="sections"){
     // every disc on screen gets its own bust, drawn one after another by the single renderer and copied across
     // as on the museum's page, each disc grows from its own size to 1.6 times as it travels up the window
@@ -641,6 +703,10 @@ function initUI(){
     el.className="sec";wrap.className="disc-wrap";disc.className="disc";tx.className="txt";cv.setAttribute("role","img");cv.setAttribute("aria-label",`${h.name}, following your face`);
     const h2=document.createElement("h2"),g=document.createElement("p"),p=document.createElement("p");h2.textContent=h.name;g.className="greek";g.textContent=`(Greek: ${h.greek})`;p.textContent=h.text;
     disc.append(cv);wrap.append(disc);tx.append(h2,g,p);el.append(wrap,tx);secs.append(el);discs.push({i,el,wrap,disc,cv,k:1,cx:cv.getContext("2d")});});
+  $("pf-rec").addEventListener("click",()=>perf.rec?perfStop():perfRecord());$("pf-play").addEventListener("click",()=>perf.play?perfStop():perfPlay());
+  $("pf-save").addEventListener("click",perfSave);$("pf-video").addEventListener("click",perfVideo);
+  $("pf-file").addEventListener("change",e=>{const f=e.target.files[0];if(f)perfLoad(f);e.target.value="";});
+  if(Q.get("perf"))perfLoad(Q.get("perf")).then(()=>{if(Q.has("play"))perfPlay();});perfUI();
   const selL=$("sel-layout"),selM=$("sel-mat"),selS=$("sel-sv");
   selS.value=String(mode.sv);selS.addEventListener("change",()=>{mode.sv=+selS.value;save("hoh-sv",selS.value);});
   const apply=()=>{document.body.classList.toggle("sections",mode.layout==="sections");selL.value=mode.layout;selM.value=mode.mat;
@@ -669,8 +735,8 @@ async function start(){
     initThree();initUI();applyStability();
     await Promise.all([initMP(),showHead(headIdx)]);
     statusEl.textContent="";lastT=performance.now();requestAnimationFrame(render);
-  }catch(e){console.error(e);statusEl.textContent="Something went wrong while loading. Reload the page to try again.";}
+  }catch(e){console.error(e);statusEl.textContent="Something went wrong while loading. Reload the page to try again. ("+String(e?.message||e).slice(0,160)+")";}
 }
 btnStart.addEventListener("click",start);
 if(Q.has("auto"))start();
-window.__hh={dbg,get rest(){return baseSeen},get blink(){return blink},get pose(){return pose},get fit(){return{s:fitS,t:fitT}},get fps(){return fps},look,get visible(){return tracking}};
+window.__hh={perf,perfRecord,perfStop,perfPlay,perfSave,perfLoad,get lip(){return lipGapCm},dbg,get rest(){return baseSeen},get blink(){return blink},get pose(){return pose},get fit(){return{s:fitS,t:fitT}},get fps(){return fps},look,get visible(){return tracking}};

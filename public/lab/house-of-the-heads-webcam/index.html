@@ -25,6 +25,15 @@
 
   <nav id="picker" aria-label="Choose a head"></nav>
 
+  <div id="perf" aria-label="Performance">
+    <button type="button" id="pf-rec">Record</button>
+    <button type="button" id="pf-play" disabled>Play</button>
+    <button type="button" id="pf-save" disabled>Save</button>
+    <label class="pf-load">Load<input type="file" id="pf-file" accept=".hhperf"></label>
+    <button type="button" id="pf-video" disabled>Save as video</button>
+    <span id="pf-info" role="status"></span>
+  </div>
+
   <div id="opts">
     <label>Layout <select id="sel-layout"><option value="pick">Pick</option><option value="sections">Sectioned</option></select></label>
     <label>Material <select id="sel-mat"><option value="porcelain">Porcelain</option><option value="stone">Stone</option></select></label>
@@ -45,6 +54,7 @@
     <div class="card">
       <h1>House with the Heads</h1>
       <p>Wear one of the heads from the façade. The camera picture stays on your device.</p>
+      <p><a href="refs/index.html">Reference pictures and photo credits</a></p>
       <p id="intro-msg"></p>
       <button id="btn-start">Start camera</button>
     </div>
