@@ -7,6 +7,9 @@
   <meta name="robots" content="noindex">
   <title>House with the Heads</title>
   <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400&display=swap">
   <link rel="stylesheet" href="style.css">
   <script type="importmap">
   { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
@@ -18,7 +21,15 @@
 
   <p id="status" role="status"></p>
 
+  <main id="sections"></main>
+
   <nav id="picker" aria-label="Choose a head"></nav>
+
+  <div id="opts">
+    <label>Layout <select id="sel-layout"><option value="pick">Pick</option><option value="sections">Sectioned</option></select></label>
+    <label>Material <select id="sel-mat"><option value="porcelain">Porcelain</option><option value="stone">Stone</option></select></label>
+    <label id="lab-sv" hidden>Stone look <select id="sel-sv"><option value="1">1 Façade photo</option><option value="2">2 Painted</option><option value="3">3 Weathered</option><option value="4">4 Bare stone</option></select></label>
+  </div>
 
   <div id="tune" hidden>
     <label>Size <input type="range" id="sl-size" min="0.8" max="1.4" step="0.01"><output id="o-size"></output></label>
