@@ -1,0 +1,2273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base href="/lab/spore-meter/">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spore Meter</title>
+<meta name="description" content="Measure fungal and slime mould spores in your browser, from photos or a live microscope camera. Automatic detection, calibration from the scale bar, spore formulas and charts. Free, on any device.">
+<link rel="canonical" href="https://frond-studio.com/lab/spore-meter">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Frond Studio">
+<meta property="og:title" content="Spore Meter">
+<meta property="og:description" content="Measure fungal and slime mould spores in your browser, from photos or a live microscope camera. Automatic detection, calibration from the scale bar, spore formulas and charts. Free, on any device.">
+<meta property="og:url" content="https://frond-studio.com/lab/spore-meter">
+<meta property="og:image" content="https://frond-studio.com/lab/spore-meter/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Spore Meter measuring Psilocybe cubensis spores, with length and width lines drawn on each spore">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Spore Meter">
+<meta name="twitter:description" content="Measure fungal and slime mould spores in your browser, from photos or a live microscope camera. Automatic detection, calibration from the scale bar, spore formulas and charts. Free, on any device.">
+<meta name="twitter:image" content="https://frond-studio.com/lab/spore-meter/og.jpg">
+<!-- Share image photo: Alan Rockefeller, CC BY-SA 3.0, commons.wikimedia.org/wiki/File:Psilocybe.cubensis.spores.jpg -->
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#151515">
+<style>
+:root{
+  --bg:#f2f2ef; --panel:#fff; --ink:#151515; --ink2:#3d3d3a; --muted:#6d6d6a; --line:#e4e4df; --soft:#f6f6f3;
+  --warn:#7a4f00; --warnbg:#fff3d6; --good:#1d7a3a;
+  --len:#22d3ff; --wid:#ff4fd8; --cal:#8cff5a; --poly:#ffd23f; --cnt:#ff9a3d;
+  --s1:#2a78d6; --s2:#eb6834;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:14px/1.45 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;color:var(--ink);background:var(--bg);touch-action:manipulation;-webkit-text-size-adjust:100%;
+  display:grid;grid-template-columns:212px 1fr 372px;grid-template-rows:56px minmax(0,1fr);height:100vh;height:100dvh;overflow:hidden}
+header{grid-row:1}aside.left{grid-row:2;grid-column:1}main{grid-row:2;grid-column:2}aside.right{grid-row:2;grid-column:3}
+p{margin:6px 0}
+.small{font-size:12.5px;color:var(--muted)}
+.hidden{display:none !important}
+button{font:inherit;font-size:14px;padding:7px 12px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:#fff;cursor:pointer;white-space:nowrap}
+button.ghost{background:#fff;color:var(--ink);border-color:#d3d3ce}
+button.ghost:hover{border-color:var(--ink)}
+button.quiet{background:transparent;border-color:transparent;color:var(--ink2);padding:6px 8px}
+button.quiet:hover{background:var(--soft)}
+button:disabled{opacity:.4;cursor:default}
+button.full{width:100%}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.row > *{flex:0 0 auto}
+.grow{flex:1 1 auto !important}
+.stack{display:flex;flex-direction:column;gap:6px}
+input,select{font:inherit;font-size:16px;padding:6px 8px;border:1px solid #d3d3ce;border-radius:8px;background:#fff;color:var(--ink);width:100%}
+input[type=range]{padding:0;border:0;accent-color:var(--ink)}
+input[type=checkbox]{width:auto;accent-color:var(--ink);margin:0 8px 0 0;transform:scale(1.15)}
+input:focus,select:focus{outline:none;border-color:var(--ink)}
+label{display:block;font-size:12.5px;color:var(--muted);margin:10px 0 4px}
+.check{display:flex;align-items:center;font-size:13.5px;color:var(--ink);margin:12px 0 0}
+.warn{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:8px 10px;font-size:13px;margin-top:8px}
+.seg{display:inline-flex;border:1px solid #d3d3ce;border-radius:9px;overflow:hidden;background:#fff}
+.seg button{background:transparent;color:var(--ink2);border:0;border-radius:0;padding:6px 12px;font-size:13.5px}
+.seg button + button{border-left:1px solid #e6e6e1}
+.seg button.on{background:var(--ink);color:#fff}
+details{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+details summary{cursor:pointer;font-size:13.5px;font-weight:600;color:var(--ink2);list-style:none}
+details summary::before{content:"›";display:inline-block;width:14px;transition:transform .15s}
+details[open] summary::before{transform:rotate(90deg)}
+details summary::-webkit-details-marker{display:none}
+
+/* header */
+header{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--panel);border-bottom:1px solid var(--line);position:relative;z-index:5;min-width:0}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;white-space:nowrap;padding-right:10px;border-right:1px solid var(--line)}
+.brand img{width:24px;height:24px;border-radius:6px}
+#specimen{border-color:transparent;font-weight:600;font-size:16px;max-width:300px;min-width:120px;flex:1 1 220px}
+#specimen:hover{border-color:#e0e0db}
+#specimen:focus{border-color:var(--ink)}
+#colSel{width:auto;max-width:170px;font-size:14px;padding:5px 8px}
+header .sp{flex:1 1 0}
+#saveState{white-space:nowrap}
+#calPill{display:flex;align-items:center;gap:7px;background:#fff;color:var(--ink);border:1px solid #d3d3ce;border-radius:20px;padding:6px 12px;font-size:13.5px;max-width:280px;overflow:hidden;text-overflow:ellipsis}
+#calPill i{width:9px;height:9px;border-radius:50%;background:#d89b00;flex:0 0 auto}
+#calPill.ok i{background:var(--good)}
+#calPill span{overflow:hidden;text-overflow:ellipsis}
+.pop{position:absolute;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.16);padding:14px 16px;z-index:20}
+#calPop{top:calc(100% - 4px);right:14px;width:340px;max-width:calc(100vw - 16px)}
+#calPop h3,.pop h3{margin:0 0 4px;font-size:14px}
+@media (max-width:1300px){#saveState{display:none}}
+
+/* left rail */
+aside{background:var(--panel);overflow-y:auto;min-height:0}
+aside.left{border-right:1px solid var(--line);padding:14px}
+#thumbs{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.thumb{position:relative;border:2px solid transparent;border-radius:9px;overflow:hidden;cursor:pointer;background:#222;aspect-ratio:4/3}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb.on{border-color:var(--ink)}
+.thumb .cap{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,rgba(0,0,0,.7));color:#fff;font-size:11.5px;padding:14px 7px 4px;display:flex;justify-content:space-between;gap:4px}
+.thumb .cap span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.thumb .x{position:absolute;top:5px;right:5px;background:rgba(0,0,0,.6);color:#fff;border:0;border-radius:6px;padding:1px 7px;font-size:13px}
+.thumb .x.armed{background:#fff;color:#000}
+.thumb.live{display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;background:#333}
+.drophint{margin-top:10px}
+
+/* viewer */
+main{position:relative;background:#1a1a1a;overflow:hidden;min-height:300px}
+#view{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.bar{position:absolute;left:12px;right:12px;top:12px;display:flex;gap:8px;align-items:center;pointer-events:none;flex-wrap:wrap}
+.bar > *{pointer-events:auto}
+.hint{background:rgba(0,0,0,.7);color:#fff;padding:7px 12px;border-radius:8px;font-size:13.5px;max-width:46%}
+.bar .sp{flex:1}
+.bar button.ghost{background:rgba(255,255,255,.94)}
+.bar .seg{background:rgba(255,255,255,.94)}
+#empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#cfcfcf;text-align:center;padding:30px;pointer-events:none}
+#empty div{max-width:420px}
+#empty b{color:#fff;font-size:17px;display:block;margin-bottom:6px}
+main.drop::after{content:"Drop photos to add them";position:absolute;inset:12px;border:2px dashed #fff;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px;background:rgba(0,0,0,.4)}
+.float{position:absolute;left:50%;top:64px;transform:translateX(-50%);width:min(450px,calc(100% - 32px));background:#fff;border-radius:12px;padding:14px 16px;box-shadow:0 10px 40px rgba(0,0,0,.45);z-index:3}
+.float label{margin-top:4px}
+.float p{margin:0 0 8px}
+#status{position:absolute;right:12px;bottom:12px;background:rgba(0,0,0,.6);color:#ddd;font-size:12px;padding:4px 8px;border-radius:6px}
+#focus{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:rgba(0,0,0,.72);color:#fff;padding:8px 12px;border-radius:9px;font-size:13px;display:flex;gap:10px;align-items:center}
+#focus .meter{width:170px;height:9px;background:rgba(255,255,255,.18);border-radius:5px;position:relative;overflow:hidden}
+#focus .fill{position:absolute;left:0;top:0;bottom:0;background:var(--cal);border-radius:5px}
+#focus .best{position:absolute;top:0;bottom:0;width:2px;background:#fff}
+#helpPop{top:58px;right:12px;width:330px;max-width:calc(100% - 24px);font-size:13px}
+#helpPop dl{margin:8px 0 0;display:grid;grid-template-columns:auto 1fr;gap:6px 12px}
+#helpPop dt{font-weight:600;white-space:nowrap}
+#helpPop dd{margin:0;color:var(--ink2)}
+
+/* right panel */
+aside.right{border-left:1px solid var(--line);display:flex;flex-direction:column;padding:0}
+.tabs{display:flex;border-bottom:1px solid var(--line);padding:0 10px;position:sticky;top:0;background:#fff;z-index:2}
+.tabs button{background:transparent;color:var(--muted);border:0;border-bottom:2px solid transparent;border-radius:0;padding:14px 12px 12px;font-weight:600}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--ink)}
+.tabs .n{font-weight:500;color:var(--muted);margin-left:3px}
+.panel{padding:14px 16px 40px;overflow-y:auto;flex:1}
+.card{background:var(--soft);border-radius:12px;padding:14px}
+.card + .card{margin-top:12px}
+h2{font-size:14px;margin:22px 0 8px;font-weight:650;display:flex;align-items:center;gap:8px}
+.card h2{margin-top:0}
+.summary{font-size:15px;line-height:1.5;user-select:text}
+.summary.empty{font-size:14px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:5px 5px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;color:var(--muted);font-size:12px}
+tbody tr{cursor:pointer}
+tbody tr:hover,tbody tr.hl{background:#f1f1ee}
+td .del{background:none;border:0;color:var(--muted);padding:0 4px;font-size:15px}
+td .del:hover{color:var(--ink)}
+td.err{color:var(--muted);font-size:12px}
+.scroll{max-height:46vh;overflow:auto}
+.stats{margin-top:12px}
+.stats td,.stats th{padding:4px 4px;white-space:nowrap;font-size:12.5px}
+.stats td:first-child{white-space:normal}
+.legend{display:inline-flex;gap:10px;font-size:12px;color:var(--muted);font-weight:400}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:4px}
+.legend i.dot{width:9px;height:9px;border-radius:50%}
+.chart{margin-top:10px}
+.chart svg{display:block;width:100%;height:auto}
+.chart text{font-size:11px;fill:var(--muted);font-family:inherit}
+#tip{position:fixed;pointer-events:none;background:#151515;color:#fff;font-size:12.5px;padding:5px 8px;border-radius:6px;z-index:30;display:none;white-space:nowrap}
+#findBox{background:#fff;border-radius:9px;padding:10px;margin-top:10px}
+#findBox p,#findDone p{margin:0}
+#findDone{background:#fff;border-radius:9px;padding:10px;margin-top:4px}
+#findBox{margin-top:4px !important}
+
+/* how-to */
+#tour{position:fixed;inset:0;background:rgba(20,20,18,.55);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+#tour .box{background:#fff;border-radius:16px;width:min(520px,100%);box-shadow:0 20px 60px rgba(0,0,0,.3);overflow:hidden}
+#tour .art{background:#1a1a1a;height:190px;display:flex;align-items:center;justify-content:center}
+#tour .art svg{height:160px;width:auto}
+#tour .body{padding:20px 24px 18px}
+#tour h3{margin:0 0 6px;font-size:18px}
+#tour p{margin:0;color:var(--ink2);font-size:14.5px;line-height:1.55}
+#tour .foot{display:flex;align-items:center;gap:8px;padding:0 24px 20px}
+#tour .dots{display:flex;gap:6px;flex:1}
+#tour .dots i{width:7px;height:7px;border-radius:50%;background:#d3d3ce}
+#tour .dots i.on{background:var(--ink)}
+
+/* tablets and small laptops: photo strip across the top, viewer + panel side by side */
+@media (max-width:1180px){
+  body{grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:auto auto minmax(0,1fr)}
+  header{flex-wrap:wrap;row-gap:6px;padding:8px 12px}
+  aside.left{grid-row:2;grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:8px 12px;border-right:0;border-bottom:1px solid var(--line);overflow-x:auto;overflow-y:hidden}
+  aside.left .stack{flex-direction:row;flex:0 0 auto}
+  aside.left .stack button{width:auto}
+  #camPick{flex:0 0 200px}
+  #camPick label{display:none}
+  #thumbs{flex-direction:row;margin:0;flex:0 0 auto}
+  .thumb{width:88px;flex:0 0 88px}
+  .thumb .cap span:first-child{display:none}
+  .drophint{display:none}
+  main{grid-row:3;grid-column:1}
+  aside.right{grid-row:3;grid-column:2}
+  #saveState{display:none}
+}
+/* phones: one column; the page scrolls */
+@media (max-width:760px){
+  body{display:block;height:auto;overflow:auto}
+  header{position:sticky;top:0;gap:6px}
+  .brand{border-right:0;padding-right:0}
+  .brand span{display:none}
+  #specimen{flex:1 1 100px;max-width:none;min-width:0}
+  #calPill{max-width:48%;padding:6px 10px}
+  #calPill .long{display:none}
+  #colSel{order:3;flex:1 1 80px;max-width:none;min-width:0}
+  #btnNewCol,#btnDelCol{order:3;padding:6px 6px}
+  #shapeSeg{order:3}
+  #shapeSeg button{padding:6px 9px}
+  header .sp{display:none}
+  aside.left{border-bottom:1px solid var(--line)}
+  main{height:64vh;height:64dvh;min-height:340px}
+  .hint{max-width:none;flex:1 1 100%;order:-1}
+  .bar{top:8px;left:8px;right:8px;gap:6px}
+  #btn1,#status{display:none}
+  aside.right{border-left:0;overflow:visible}
+  .panel{overflow:visible}
+  .tabs{top:var(--hdr,0px)}
+  .float{top:auto;bottom:10px}
+  #tour .art{height:130px}
+  #tour .art svg{height:110px}
+  #tour .body{padding:16px 18px 14px}
+  #tour .foot{padding:0 18px 16px}
+}
+/* fingers: bigger targets */
+@media (pointer:coarse){
+  button{min-height:40px}
+  .seg button{padding:8px 13px}
+  td .del{min-height:32px;padding:0 10px}
+  .thumb .x{padding:4px 9px}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand"><img src="icon.svg" alt=""><span>Spore Meter</span></div>
+  <input id="specimen" type="text" placeholder="Name this collection" aria-label="Collection name">
+  <select id="colSel" aria-label="Open another collection" title="Open another collection"></select>
+  <button class="quiet" id="btnNewCol" title="Start a new collection">+ New</button>
+  <button class="quiet" id="btnDelCol" title="Delete this collection">Delete</button>
+  <div class="seg" id="shapeSeg" role="group" aria-label="Spore shape">
+    <button data-shape="elongated" title="Measure length and width">Elongated</button>
+    <button data-shape="round" title="Measure diameter, e.g. slime moulds">Round</button>
+  </div>
+  <select id="shapeSel" class="hidden" aria-hidden="true"><option value="elongated"></option><option value="round"></option></select>
+  <div class="sp"></div>
+  <span class="small" id="saveState">Saved in this browser</span>
+  <button id="calPill" title="Calibration"><i></i><span id="calPillTxt">Not calibrated</span></button>
+
+  <div id="calPop" class="pop hidden">
+    <h3>Calibration</h3>
+    <p class="small">Photos with a printed scale bar are calibrated for you when you open them. Otherwise, photograph a stage micrometer once per objective.</p>
+    <label for="profSel">This photo uses</label>
+    <select id="profSel"></select>
+    <div id="calWarn" class="warn hidden"></div>
+    <div class="row" style="margin-top:10px">
+      <button id="btnCal">Calibrate…</button>
+      <button class="ghost" id="btnManual">Enter µm/px</button>
+      <button class="quiet" id="btnDelProf">Delete</button>
+    </div>
+    <div id="manBox" class="hidden">
+      <label for="manVal">µm per pixel</label>
+      <input id="manVal" type="number" step="any" min="0" inputmode="decimal">
+      <label for="manW">Image width it applies to (px, optional)</label>
+      <input id="manW" type="number" step="1" min="0" inputmode="numeric">
+      <label for="manName">Name</label>
+      <input id="manName" type="text" placeholder="e.g. 40×">
+      <div class="row" style="margin-top:10px"><button id="manSave">Save</button><button class="ghost" id="manCancel">Cancel</button></div>
+    </div>
+  </div>
+</header>
+
+<aside class="left">
+  <div class="stack">
+    <button class="full" id="btnOpen">Add photos</button>
+    <input type="file" id="file" accept="image/*,.tif,.tiff" multiple class="hidden">
+    <button class="ghost full" id="btnCam">Live camera</button>
+    <button class="ghost full" id="btnWin" title="For cameras that only show up in their own app">Capture a window</button>
+  </div>
+  <div id="camPick" class="hidden">
+    <label for="camSel">Camera</label>
+    <select id="camSel"></select>
+  </div>
+  <div id="thumbs"></div>
+  <p class="small drophint">Drop photos on the viewer or paste with ⌘V. If your camera only works in its own app, use <b>Capture a window</b>.</p>
+</aside>
+
+<main id="main">
+  <canvas id="view"></canvas>
+  <div class="bar">
+    <div class="hint" id="hint">Add a photo or start the camera</div>
+    <div class="sp"></div>
+    <button id="btnCancelDraw" class="ghost hidden">Cancel</button>
+    <button id="btnFinish" class="hidden">Finish line</button>
+    <button class="ghost hidden" id="btnUndo" title="Undo the last one (⌫)">Undo</button>
+    <button id="btnFreeze" class="hidden">Freeze</button>
+    <button id="btnLive" class="ghost hidden">Back to live</button>
+    <div class="seg" id="tools">
+      <button data-tool="spore" class="on" title="Measure spores">Spore</button>
+      <button data-tool="line" title="Measure hyphae, basidia, cystidia or threads along a path">Line</button>
+      <button data-tool="count" title="Count things">Count</button>
+    </div>
+    <button class="ghost" id="btnFit" title="Fit (0)">Fit</button>
+    <button class="ghost" id="btn1" title="Actual pixels (1)">1:1</button>
+    <button class="ghost" id="btnHelp" title="Keys and how to use">?</button>
+  </div>
+  <div id="calBox" class="float hidden">
+    <p id="calMsg"></p>
+    <div id="calCancelOnly" class="row"><button class="ghost" id="calCancel2">Cancel</button></div>
+  </div>
+  <div id="calForm" class="float hidden">
+    <p id="calPopMsg"></p>
+    <div class="row" style="flex-wrap:nowrap">
+      <div style="flex:1"><label for="calDist">Length of the green line in µm</label><input id="calDist" type="number" step="any" min="0" inputmode="decimal" placeholder="e.g. 20"></div>
+      <div style="flex:1"><label for="calName">Name (optional)</label><input id="calName" type="text" placeholder="e.g. 100× oil"></div>
+    </div>
+    <div class="row" style="margin-top:12px"><button id="calSave">Save calibration</button><button class="ghost" id="calCancel">Not now</button></div>
+  </div>
+  <div id="helpPop" class="pop hidden">
+    <h3>Keys</h3>
+    <dl>
+      <dt>Spore</dt><dd>Drag along the length, then across the width. Round spores: once across.</dd>
+      <dt>Line</dt><dd>Click points; double-click or Enter to finish.</dd>
+      <dt>Adjust</dt><dd>Drag any dot. Hold ⌥ while drawing to skip edge snapping.</dd>
+      <dt>Zoom, pan</dt><dd>Scroll or pinch; hold Space and drag, or right-drag. On a touch screen, pinch and drag with two fingers.</dd>
+      <dt>Undo</dt><dd>⌫ or the Undo button removes the last one; Esc cancels.</dd>
+      <dt>Live</dt><dd>Space freezes a frame; L goes back to live.</dd>
+    </dl>
+    <div class="row" style="margin-top:12px"><button class="ghost" id="btnTour">Show the introduction again</button></div>
+  </div>
+  <div id="focus" class="hidden" title="Focus until the bar peaks: the spore outline is then sharpest">
+    <span>Focus</span><div class="meter"><div class="fill" id="focusFill"></div><div class="best" id="focusBest"></div></div><span id="focusTxt"></span>
+  </div>
+  <div id="empty"><div><b>No photo yet</b>Add photos, drop them here, paste one, or start the live camera.</div></div>
+  <div id="status"></div>
+  <video id="video" muted playsinline class="hidden"></video>
+</main>
+
+<aside class="right">
+  <div class="tabs" role="tablist">
+    <button data-tab="measure" class="on">Measure</button>
+    <button data-tab="results">Results<span class="n" id="count"></span></button>
+    <button data-tab="compare">Compare</button>
+  </div>
+
+  <div class="panel" id="tab-measure">
+    <div class="card">
+      <h2>Find spores automatically</h2>
+      <div id="findBox" class="hidden">
+        <p id="findMsg"></p>
+        <div class="stack" style="margin-top:8px"><button id="findAdd" class="full">Add spores</button><button class="ghost full hidden" id="findAll">Include the ones left out</button><button class="quiet" id="findDiscard">Cancel</button></div>
+      </div>
+      <div id="findDone" class="hidden">
+        <p id="findDoneMsg"></p>
+        <button id="findOthers" class="full hidden" style="margin-top:8px"></button>
+      </div>
+      <button id="btnDetect" class="full" style="margin-top:10px">Find spores</button>
+      <details>
+        <summary>Detection settings</summary>
+        <label for="findMode">Spores against the background look</label>
+        <select id="findMode">
+          <option value="darker">Darker or coloured</option>
+          <option value="lighter">Lighter</option>
+          <option value="either">Any difference</option>
+        </select>
+        <label for="findOutline">Outline to measure</label>
+        <select id="findOutline">
+          <option value="outer">Outer edge, snapped</option>
+          <option value="smooth">Smooth fit, ignores warts and apiculus</option>
+        </select>
+        <label for="findSens">Sensitivity</label>
+        <input id="findSens" type="range" min="0" max="100" value="50">
+        <label class="check"><input type="checkbox" id="snapChk" checked>Snap lines to the spore edge (sub-pixel)</label>
+      </details>
+    </div>
+
+    <h2>Measured spores <span class="legend" id="legendLines"><span><i style="background:var(--len)"></i>length</span><span><i style="background:var(--wid)"></i>width</span></span></h2>
+    <div id="uncalWarn" class="warn hidden" style="margin:0 0 10px"></div>
+    <div class="scroll">
+      <table>
+        <thead id="thead"></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+
+    <h2>Other measurements</h2>
+    <p class="small" id="otherEmpty">Use <b>Line</b> above the photo for hyphae, basidia, cystidia or capillitium threads, and <b>Count</b> to count anything.</p>
+    <table id="otherTbl"></table>
+  </div>
+
+  <div class="panel hidden" id="tab-results">
+    <div class="card">
+      <div id="summary" class="summary empty">No spores measured yet.</div>
+      <div class="row" style="margin-top:12px">
+        <button id="btnCopy">Copy summary</button>
+        <button class="ghost" id="btnCsv">CSV</button>
+        <button class="ghost" id="btnPng">Annotated photo</button>
+      </div>
+    </div>
+    <table class="stats" id="statsTbl"></table>
+    <p class="small" id="precision"></p>
+    <details>
+      <summary>Formula format</summary>
+      <label for="rangeSel">Middle range in the formula</label>
+      <select id="rangeSel">
+        <option value="pct">10th–90th percentile</option>
+        <option value="sd1">68% of spores (mean ± 1 SD)</option>
+        <option value="sd2">95% of spores (mean ± 1.96 SD)</option>
+      </select>
+      <label for="ornSel">Ornamentation</label>
+      <select id="ornSel">
+        <option value="">Not stated</option>
+        <option value="incl">Measured including ornamentation</option>
+        <option value="excl">Measured excluding ornamentation</option>
+      </select>
+    </details>
+  </div>
+
+  <div class="panel hidden" id="tab-compare">
+    <div class="card">
+      <h2>Published description</h2>
+      <label for="pubTxt" style="margin-top:0">Paste the spore size from a key or species description</label>
+      <input id="pubTxt" type="text" placeholder="e.g. (10–) 11–14 (–16) × 7–9 µm">
+      <p class="small" id="pubFit"></p>
+    </div>
+    <label for="cmpSel">Compare with another collection</label>
+    <select id="cmpSel"></select>
+    <div id="charts"></div>
+    <div id="cmpTbl"></div>
+  </div>
+</aside>
+<div id="tip"></div>
+
+<div id="tour" class="hidden" role="dialog" aria-modal="true" aria-labelledby="tourTitle">
+  <div class="box">
+    <div class="art" id="tourArt"></div>
+    <div class="body"><h3 id="tourTitle"></h3><p id="tourText"></p></div>
+    <div class="foot">
+      <div class="dots" id="tourDots"></div>
+      <button class="quiet" id="tourSkip">Skip</button>
+      <button class="ghost hidden" id="tourBack">Back</button>
+      <button id="tourNext">Next</button>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const cv = $('view'), ctx = cv.getContext('2d'), video = $('video'), main = $('main');
+
+/* ---------- state ---------- */
+const S = {
+  col: null, cols: [], cur: null, mode: 'empty',  // mode: 'empty' | 'image' | 'live'
+  tool: 'spore', prevTool: 'spore',               // 'spore' | 'line' | 'count' | 'calibrate'
+  pending: null, drawing: null, poly: null,
+  dragHandle: null, pan: null, space: false,
+  view: { s: 1, ox: 0, oy: 0 },
+  profiles: [], activeProfile: null,
+  stream: null, streamKind: null, liveW: 0, liveH: 0,
+  calLine: null, hl: null, nextSpore: 1, dirty: true, mouse: null,
+};
+Object.defineProperty(S, 'images', { get() { return S.col ? S.col.images : []; }, set(v) { S.col.images = v; } });
+const round = () => S.col && S.col.shape === 'round';
+const COARSE = matchMedia('(pointer: coarse)').matches;
+const HIT = () => (S.lastPointer === 'mouse' || !S.lastPointer ? 8 : 22) / S.view.s;   // grab distance in image px
+const uid = () => Date.now() * 1000 + Math.floor(Math.random() * 1000);
+
+/* ---------- small storage (settings) ---------- */
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+S.profiles = store.get('sporemeter.profiles', []);
+S.activeProfile = store.get('sporemeter.active', S.profiles[0]?.id ?? null);
+if (!S.profiles.find(p => p.id === S.activeProfile)) S.activeProfile = S.profiles[0]?.id ?? null;
+const saveProfiles = () => { store.set('sporemeter.profiles', S.profiles); store.set('sporemeter.active', S.activeProfile); };
+const prof = id => S.profiles.find(p => p.id === id) || null;
+$('snapChk').checked = store.get('sporemeter.snap', true);
+$('snapChk').onchange = e => store.set('sporemeter.snap', e.target.checked);
+
+/* ---------- geometry ---------- */
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const toImg = (sx, sy) => ({ x: (sx - S.view.ox) / S.view.s, y: (sy - S.view.oy) / S.view.s });
+const toScr = p => ({ x: p.x * S.view.s + S.view.ox, y: p.y * S.view.s + S.view.oy });
+const polyLen = pts => { let s = 0; for (let i = 1; i < pts.length; i++) s += dist(pts[i - 1], pts[i]); return s; };
+function srcSize() {
+  if (S.mode === 'live') return { w: S.liveW, h: S.liveH };
+  if (S.cur) return { w: S.cur.w, h: S.cur.h };
+  return { w: 0, h: 0 };
+}
+function cssSize() { const r = cv.getBoundingClientRect(); return { w: r.width, h: r.height }; }
+
+/* effective µm per pixel for an image (or for live frames) */
+function umpx(img) {
+  const p = prof(img ? img.profileId : S.activeProfile);
+  if (!p) return null;
+  const w = img ? img.w : S.liveW;
+  let u = p.umPerPx;
+  if (img && img.rescale && p.refW && p.refW !== w) u *= p.refW / w;
+  return u;
+}
+function mismatch(img) {
+  const p = prof(img ? img.profileId : S.activeProfile);
+  const w = img ? img.w : S.liveW;
+  return !!(p && p.refW && w && p.refW !== w && !(img && img.rescale));
+}
+
+/* ---------- view ---------- */
+function resize() {
+  const dpr = window.devicePixelRatio || 1, { w, h } = cssSize();
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  S.dirty = true;
+}
+function fit() {
+  const { w, h } = srcSize(), c = cssSize();
+  if (!w || !h) return;
+  const s = Math.min((c.w - 40) / w, (c.h - 100) / h);
+  S.view.s = s; S.view.ox = (c.w - w * s) / 2; S.view.oy = (c.h - h * s) / 2 + 22;
+  S.dirty = true;
+}
+function zoomAt(sx, sy, f) {
+  const p = toImg(sx, sy);
+  S.view.s = Math.max(0.02, Math.min(40, S.view.s * f));
+  S.view.ox = sx - p.x * S.view.s; S.view.oy = sy - p.y * S.view.s;
+  S.dirty = true;
+}
+function actual() { const c = cssSize(); zoomAt(c.w / 2, c.h / 2, (1 / (window.devicePixelRatio || 1)) / S.view.s); }
+
+/* ---------- drawing ---------- */
+const colours = {};
+function getC(n) { return colours[n] || (colours[n] = getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim()); }
+function niceBar(umPerScreenPx, targetPx) {
+  const target = umPerScreenPx * targetPx;
+  const steps = [0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000];
+  let best = steps[0];
+  for (const s of steps) if (s <= target) best = s;
+  return best;
+}
+function drawScaleBar(c, u, scale, x, y, unitPx) {
+  const um = niceBar(u / scale, unitPx * 10), len = um / u * scale;
+  c.save();
+  c.fillStyle = 'rgba(0,0,0,.55)';
+  const pad = unitPx * 0.7, th = unitPx * 0.45;
+  c.font = `600 ${unitPx * 1.05}px -apple-system,Helvetica,Arial,sans-serif`;
+  const label = `${um} µm`, tw = c.measureText(label).width;
+  const bw = Math.max(len, tw) + pad * 2, bh = th + unitPx * 1.05 + pad * 2.6;
+  c.fillRect(x, y - bh, bw, bh);
+  c.fillStyle = '#fff';
+  c.fillRect(x + pad, y - pad - th, len, th);
+  c.fillText(label, x + pad, y - pad - th - pad * 0.6);
+  c.restore();
+}
+function drawLine(c, a, b, color, w, end) {
+  c.save();
+  c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = w + 2; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
+  c.strokeStyle = color; c.lineWidth = w;
+  c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
+  if (end) {
+    const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1, nx = -dy / L * end, ny = dx / L * end;
+    for (const p of [a, b]) { c.beginPath(); c.moveTo(p.x - nx, p.y - ny); c.lineTo(p.x + nx, p.y + ny); c.stroke(); }
+  }
+  c.restore();
+}
+function drawPoly(c, pts, color, w) {
+  if (pts.length < 2) return;
+  c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+  for (const [col, lw] of [['rgba(0,0,0,.6)', w + 2], [color, w]]) {
+    c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); c.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) c.lineTo(pts[i].x, pts[i].y);
+    c.stroke();
+  }
+  c.restore();
+}
+function drawLabel(c, text, p, size) {
+  c.save();
+  c.font = `600 ${size}px -apple-system,Helvetica,Arial,sans-serif`;
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.lineWidth = Math.max(3, size / 4); c.strokeStyle = 'rgba(0,0,0,.8)'; c.lineJoin = 'round';
+  c.strokeText(text, p.x, p.y); c.fillStyle = '#fff'; c.fillText(text, p.x, p.y);
+  c.restore();
+}
+function labelPos(sp, map, off) {
+  const a = map(sp.L[0]), b = map(sp.L[1]);
+  const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1;
+  const nx = -dy / L, ny = dx / L;
+  if (sp.W) { const w0 = map(sp.W[0]), w1 = map(sp.W[1]); off += Math.max(dist(w0, { x: mx, y: my }), dist(w1, { x: mx, y: my })); }
+  else off += 10;
+  return { x: mx + nx * off, y: my + ny * off };
+}
+function dot(p, c = ctx) { c.save(); c.fillStyle = '#fff'; c.strokeStyle = 'rgba(0,0,0,.7)'; c.lineWidth = 1.5; c.beginPath(); c.arc(p.x, p.y, 3.2, 0, 7); c.fill(); c.stroke(); c.restore(); }
+function countMark(c, p, n, r) {
+  c.save(); c.lineWidth = r / 3.5; c.strokeStyle = 'rgba(0,0,0,.7)'; c.beginPath(); c.arc(p.x, p.y, r, 0, 7); c.stroke();
+  c.strokeStyle = getC('cnt'); c.lineWidth = r / 5; c.stroke(); c.restore();
+  drawLabel(c, String(n), { x: p.x, y: p.y - r * 1.9 }, r * 1.5);
+}
+function fmtLen(px, u) { return u ? `${(px * u).toFixed(2)} µm` : `${px.toFixed(1)} px`; }
+
+/* draws all annotations of an image onto context c using map() for coordinates; k scales sizes */
+function drawAnnotations(c, img, map, k, live) {
+  const u = umpx(img);
+  img.spores.forEach(sp => {
+    const hl = live && S.hl === sp.id, lw = (hl ? 3.5 : 2) * k;
+    drawLine(c, map(sp.L[0]), map(sp.L[1]), getC('len'), lw, 4 * k);
+    if (sp.W) drawLine(c, map(sp.W[0]), map(sp.W[1]), getC('wid'), lw, 4 * k);
+    drawLabel(c, String(sp.n), labelPos(sp, map, 10 * k), (hl ? 16 : 13) * k);
+    if (live && S.tool === 'spore') for (const p of [...sp.L, ...(sp.W || [])]) dot(map(p), c);
+  });
+  (img.lines || []).forEach((ln, i) => {
+    const pts = ln.pts.map(map);
+    drawPoly(c, pts, getC('poly'), 2 * k);
+    if (live && S.tool === 'line') pts.forEach(p => dot(p, c));
+    const e = pts[pts.length - 1];
+    drawLabel(c, `${ln.name || 'Line ' + (i + 1)}: ${fmtLen(polyLen(ln.pts), u)}`, { x: e.x, y: e.y - 14 * k }, 12 * k);
+  });
+  (img.counts || []).forEach((p, i) => countMark(c, map(p), i + 1, 7 * k));
+}
+
+function render() {
+  const dpr = window.devicePixelRatio || 1;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#1a1a1a'; ctx.fillRect(0, 0, cv.width, cv.height);
+  const { s, ox, oy } = S.view;
+  let src = null, w = 0, h = 0;
+  if (S.mode === 'live' && video.readyState >= 2) { src = video; w = S.liveW; h = S.liveH; }
+  else if (S.mode === 'image' && S.cur) { src = S.cur.src; w = S.cur.w; h = S.cur.h; }
+  if (src) {
+    ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy);
+    ctx.imageSmoothingEnabled = s < 2;
+    ctx.drawImage(src, 0, 0, w, h);
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (S.mode === 'image' && S.cur) {
+    drawAnnotations(ctx, S.cur, toScr, 1, true);
+    if (S.pending) { drawLine(ctx, toScr(S.pending.L[0]), toScr(S.pending.L[1]), getC('len'), 2, 4); S.pending.L.forEach(p => dot(toScr(p))); }
+    if (S.poly) {
+      const pts = S.poly.pts.map(toScr); if (S.mouse) pts.push(S.mouse);
+      drawPoly(ctx, pts, getC('poly'), 2); S.poly.pts.forEach(p => dot(toScr(p)));
+    }
+    if (S.calLine) { drawLine(ctx, toScr(S.calLine[0]), toScr(S.calLine[1]), getC('cal'), 2, 7); S.calLine.forEach(q => dot(toScr(q))); }
+    if (S.cur.cands) S.cur.cands.forEach(c => drawCand(c));
+  }
+  let readout = null;
+  if (S.drawing) {
+    const col = S.drawing.kind === 'cal' ? getC('cal') : S.drawing.kind === 'W' ? getC('wid') : getC('len');
+    drawLine(ctx, toScr(S.drawing.a), toScr(S.drawing.b), col, 2, S.drawing.kind === 'cal' ? 7 : 4);
+    const d = dist(S.drawing.a, S.drawing.b);
+    readout = S.drawing.kind === 'cal' ? `${d.toFixed(1)} px` : fmtLen(d, umpx(S.cur));
+  } else if (S.poly && S.mouse) {
+    readout = fmtLen(polyLen([...S.poly.pts, toImg(S.mouse.x, S.mouse.y)]), umpx(S.cur));
+  }
+  if (readout) {
+    const m = S.mouse || { x: 20, y: 20 };
+    ctx.save(); ctx.font = '600 13px -apple-system,Helvetica,Arial,sans-serif';
+    const tw = ctx.measureText(readout).width;
+    ctx.fillStyle = 'rgba(0,0,0,.75)'; ctx.fillRect(m.x + 14, m.y + 12, tw + 12, 22);
+    ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.fillText(readout, m.x + 20, m.y + 23); ctx.restore();
+  }
+  const u = S.mode === 'live' ? umpx(null) : umpx(S.cur);
+  if (src && u) drawScaleBar(ctx, u, s, 14, cssSize().h - 14, 13);
+  drawLoupe();
+  let st = '';
+  if (src) {
+    st = `${w}×${h} px · ${Math.round(s * dpr * 100)}%`;
+    if (u) st += ` · ${u.toPrecision(4)} µm/px`;
+    if (S.mode === 'live') st = 'LIVE · ' + st;
+  }
+  $('status').textContent = st; $('status').classList.toggle('hidden', !st);
+}
+function loop() {
+  if (S.mode === 'live') focusTick(); else $('focus').classList.add('hidden');
+  if (S.dirty || S.mode === 'live' || S.drawing || S.poly || S.touchPt) { render(); S.dirty = false; }
+  requestAnimationFrame(loop);
+}
+
+/* ---------- live focus meter: variance of the Laplacian on a small copy of the frame ---------- */
+const FM = { c: document.createElement('canvas'), t: 0, best: 0, val: 0 };
+function focusTick() {
+  const now = performance.now();
+  if (video.readyState < 2 || now - FM.t < 120) return;
+  FM.t = now;
+  const W = 360, H = Math.max(1, Math.round(W * S.liveH / Math.max(1, S.liveW)));
+  FM.c.width = W; FM.c.height = H;
+  const g = FM.c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(video, 0, 0, W, H);
+  const d = g.getImageData(0, 0, W, H).data, L = new Float32Array(W * H);
+  for (let i = 0; i < W * H; i++) L[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+  let sum = 0, sq = 0, n = 0;
+  const x0 = Math.floor(W * 0.2), x1 = Math.ceil(W * 0.8), y0 = Math.floor(H * 0.2), y1 = Math.ceil(H * 0.8);
+  for (let y = Math.max(1, y0); y < Math.min(H - 1, y1); y++) for (let x = Math.max(1, x0); x < Math.min(W - 1, x1); x++) {
+    const i = y * W + x, v = 4 * L[i] - L[i - 1] - L[i + 1] - L[i - W] - L[i + W];
+    sum += v; sq += v * v; n++;
+  }
+  const val = n ? Math.sqrt(Math.max(0, sq / n - (sum / n) ** 2)) : 0;
+  FM.val = FM.val ? FM.val * 0.5 + val * 0.5 : val;
+  FM.best = Math.max(FM.val, FM.best * 0.997);
+  const scale = FM.best * 1.15 || 1;
+  $('focus').classList.remove('hidden');
+  $('focusFill').style.width = `${Math.min(100, FM.val / scale * 100)}%`;
+  $('focusBest').style.left = `${Math.min(99, FM.best / scale * 100)}%`;
+  $('focusTxt').textContent = FM.val >= FM.best * 0.97 ? 'sharpest so far' : `${Math.round(FM.val / FM.best * 100)}% of best`;
+}
+
+/* ---------- hint text ---------- */
+function updateHint() {
+  let t;
+  if (S.mode === 'empty') t = 'Add a photo or start the camera';
+  else if (S.mode === 'live') t = umpx(null) ? `Live. Focus until the bar peaks, then ${COARSE ? 'tap Freeze' : 'press Space'}` : 'Live. Freeze a frame with a scale bar or stage micrometer to calibrate';
+  else if (S.tool === 'calibrate') t = S.calLine ? 'Type the length of the green line in the box' : 'Drag from end to end of the scale bar or micrometer';
+  else if (S.tool === 'line') t = S.poly ? (COARSE ? 'Tap to add points, then Finish line' : 'Click to add points; double-click or Enter to finish') : (COARSE ? 'Tap points along a hypha, basidium or thread' : 'Click points along a hypha, basidium or thread');
+  else if (S.tool === 'count') t = COARSE ? 'Tap to count; tap a marker again to remove it' : 'Click to count; click a marker again to remove it';
+  else if (round()) t = `Spore ${S.nextSpore}: drag across the diameter`;
+  else if (S.pending) t = `Spore ${S.nextSpore}: now drag across the width`;
+  else t = `Spore ${S.nextSpore}: drag along the length`;
+  $('hint').textContent = t;
+  $('empty').classList.toggle('hidden', S.mode !== 'empty');
+  $('btnFreeze').classList.toggle('hidden', S.mode !== 'live');
+  const img = S.mode === 'image' && S.cur;
+  const has = img && ((S.tool === 'spore' && S.cur.spores.length) || (S.tool === 'line' && S.cur.lines.length) || (S.tool === 'count' && S.cur.counts.length));
+  $('btnUndo').classList.toggle('hidden', !(img && (has || S.poly)));
+  $('btnCancelDraw').classList.toggle('hidden', !(img && (S.pending || (S.drawing && S.drawing.click) || S.poly)));
+  $('btnFinish').classList.toggle('hidden', !(img && S.poly && S.poly.pts.length >= 2));
+  $('btnLive').classList.toggle('hidden', !(S.stream && S.mode === 'image'));
+  $('btnCam').textContent = S.streamKind === 'camera' ? 'Stop camera' : 'Live camera';
+  $('btnWin').textContent = S.streamKind === 'window' ? 'Stop window capture' : 'Capture a window';
+  $('camPick').classList.toggle('hidden', S.streamKind !== 'camera');
+  document.querySelectorAll('#tools button').forEach(b => b.classList.toggle('on', b.dataset.tool === (S.tool === 'calibrate' ? S.prevTool : S.tool)));
+}
+function setTool(t) {
+  if (S.tool === 'calibrate') endCal();
+  S.tool = t; S.prevTool = t; S.pending = null; S.poly = null; cancelDrawing(); updateHint(); S.dirty = true;
+}
+document.querySelectorAll('#tools button').forEach(b => b.onclick = () => setTool(b.dataset.tool));
+
+/* ---------- collections (IndexedDB) ---------- */
+const DB = { db: null };
+function idbOpen() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('sporemeter', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('collections', { keyPath: 'id' });
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+function idbAll() {
+  if (!DB.db) return Promise.resolve([]);
+  return new Promise(res => { const q = DB.db.transaction('collections').objectStore('collections').getAll(); q.onsuccess = () => res(q.result || []); q.onerror = () => res([]); });
+}
+function idbPut(rec) {
+  if (!DB.db) return Promise.resolve();
+  return new Promise(res => {
+    const tx = DB.db.transaction('collections', 'readwrite'); tx.objectStore('collections').put(rec);
+    tx.oncomplete = () => res(); tx.onerror = () => { toast('Could not save: ' + (tx.error && tx.error.message)); res(); };
+  });
+}
+function idbDel(id) {
+  if (!DB.db) return Promise.resolve();
+  return new Promise(res => { const tx = DB.db.transaction('collections', 'readwrite'); tx.objectStore('collections').delete(id); tx.oncomplete = () => res(); tx.onerror = () => res(); });
+}
+const cleanPt = p => ({ x: p.x, y: p.y });
+function serial(col) {
+  return {
+    id: col.id, name: col.name, shape: col.shape, ornament: col.ornament, published: col.published, created: col.created, updated: Date.now(),
+    images: col.images.map(i => ({
+      id: i.id, name: i.name, w: i.w, h: i.h, bin: i.bin || null, profileId: i.profileId, rescale: !!i.rescale, barChecked: !!i.barChecked,
+      spores: i.spores.map(s => ({ id: s.id, n: s.n, L: s.L.map(cleanPt), W: s.W ? s.W.map(cleanPt) : null, err: s.err || null, auto: !!s.auto })),
+      lines: (i.lines || []).map(l => ({ id: l.id, name: l.name || '', pts: l.pts.map(cleanPt) })),
+      counts: (i.counts || []).map(cleanPt),
+    })),
+  };
+}
+let saveT = 0;
+function save() {
+  if (!S.col) return;
+  $('saveState').textContent = 'Saving…';
+  clearTimeout(saveT);
+  saveT = setTimeout(async () => {
+    const rec = serial(S.col);
+    const i = S.cols.findIndex(c => c.id === rec.id);
+    if (i >= 0) S.cols[i] = rec; else S.cols.push(rec);
+    await idbPut(rec);
+    $('saveState').textContent = DB.db ? 'Saved in this browser' : 'Not saved: storage is blocked';
+    renderColSel(); renderCmpSel();
+  }, 400);
+}
+function colLabel(c) {
+  const n = c.images.reduce((a, i) => a + i.spores.length, 0);
+  return `${c.name || 'Untitled ' + new Date(c.created || c.id / 1000).toLocaleDateString()} (${n})`;
+}
+function renderColSel() {
+  const sel = $('colSel'); sel.innerHTML = '';
+  [...S.cols].sort((a, b) => (b.updated || 0) - (a.updated || 0)).forEach(c => {
+    const o = document.createElement('option'); o.value = c.id; o.textContent = colLabel(c);
+    if (S.col && c.id === S.col.id) o.selected = true; sel.appendChild(o);
+  });
+}
+async function openCol(rec) {
+  cancelDrawing(); S.pending = null; S.poly = null;
+  S.col = { id: rec.id, name: rec.name || '', shape: rec.shape || 'elongated', ornament: rec.ornament || '', published: rec.published || '', created: rec.created || Date.now(), images: [] };
+  for (const im of rec.images || []) {
+    let src = null;
+    const blob = im.bin ? new Blob([im.bin.data], { type: im.bin.type || 'image/png' }) : im.blob;
+    try { src = blob ? await createImageBitmap(blob) : null; } catch {}
+    if (!src && blob) { try { src = await decodeWithImg(blob); } catch {} }
+    if (!src) continue;
+    S.col.images.push({ ...im, src, thumb: makeThumb(src, im.w, im.h), lines: im.lines || [], counts: im.counts || [], cands: null, spores: im.spores || [] });
+  }
+  store.set('sporemeter.lastcol', rec.id);
+  S.cur = S.col.images[0] || null;
+  S.mode = S.cur ? 'image' : S.stream ? 'live' : 'empty';
+  $('specimen').value = S.col.name; $('shapeSel').value = S.col.shape; syncShape(); $('ornSel').value = S.col.ornament; $('pubTxt').value = S.col.published;
+  AD.cache = null; GC.img = null;
+  fit(); renderColSel(); renderCmpSel(); renumber(); syncProfileUI(); updateHint(); adStatus(); S.dirty = true;
+}
+async function newCol(focus) {
+  const rec = { id: uid(), name: '', shape: S.col ? S.col.shape : 'elongated', ornament: '', published: '', created: Date.now(), updated: Date.now(), images: [] };
+  S.cols.push(rec); await idbPut(rec); await openCol(rec);
+  if (focus) $('specimen').focus();
+}
+$('colSel').onchange = e => { const rec = S.cols.find(c => String(c.id) === e.target.value); if (rec && (!S.col || rec.id !== S.col.id)) { clearTimeout(saveT); if (S.col) { const r = serial(S.col); S.cols = S.cols.map(c => c.id === r.id ? r : c); idbPut(r); } openCol(rec); } };
+$('btnNewCol').onclick = () => { if (S.col) { clearTimeout(saveT); const r = serial(S.col); S.cols = S.cols.map(c => c.id === r.id ? r : c); idbPut(r); } newCol(true); };
+$('btnDelCol').onclick = async () => {
+  const b = $('btnDelCol');
+  if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Click again to delete it and its photos'; setTimeout(() => { b.dataset.armed = ''; b.textContent = 'Delete'; }, 3500); return; }
+  b.dataset.armed = ''; b.textContent = 'Delete';
+  clearTimeout(saveT);
+  const id = S.col.id; S.cols = S.cols.filter(c => c.id !== id); await idbDel(id);
+  const next = [...S.cols].sort((a, b) => (b.updated || 0) - (a.updated || 0))[0];
+  if (next) openCol(next); else newCol();
+};
+$('specimen').addEventListener('input', e => { S.col.name = e.target.value; save(); });
+$('shapeSel').onchange = e => { S.col.shape = e.target.value; S.pending = null; syncShape(); updateAll(); save(); };
+function syncShape() { document.querySelectorAll('#shapeSeg button').forEach(b => b.classList.toggle('on', b.dataset.shape === (S.col ? S.col.shape : 'elongated'))); }
+document.querySelectorAll('#shapeSeg button').forEach(b => b.onclick = () => { $('shapeSel').value = b.dataset.shape; $('shapeSel').onchange({ target: $('shapeSel') }); });
+$('ornSel').onchange = e => { S.col.ornament = e.target.value; updateStats(); save(); };
+$('pubTxt').addEventListener('input', e => { S.col.published = e.target.value; updateStats(); save(); });
+
+/* ---------- images ---------- */
+function makeThumb(src, w, h) {
+  const tw = 220, th = Math.round(tw * h / w), c = document.createElement('canvas');
+  c.width = tw; c.height = th; c.getContext('2d').drawImage(src, 0, 0, tw, th);
+  return c.toDataURL('image/jpeg', 0.7);
+}
+function addImage(src, name, w, h, blob) {
+  const img = { id: uid(), name, src, w, h, blob: null, spores: [], lines: [], counts: [], profileId: S.activeProfile, rescale: false, thumb: makeThumb(src, w, h) };
+  S.images.push(img);
+  Promise.resolve(blob).then(b => b ? b.arrayBuffer().then(data => { img.bin = { type: b.type || 'image/png', data }; save(); }) : save());
+  showImage(img);
+  return img;
+}
+const canvasBlob = c => new Promise(res => c.toBlob(res, 'image/png'));
+function showImage(img) {
+  cancelDrawing(); S.pending = null; S.poly = null;
+  S.cur = img; S.mode = 'image';
+  fit(); renderThumbs(); syncProfileUI(); updateHint(); adStatus(); S.dirty = true;
+  if (!img.barChecked) setTimeout(() => autoBar(img), 60);
+}
+let armedRemove = null;
+function renderThumbs() {
+  const box = $('thumbs'); box.innerHTML = '';
+  if (S.stream) {
+    const d = document.createElement('div'); d.className = 'thumb live' + (S.mode === 'live' ? ' on' : '');
+    d.textContent = S.streamKind === 'camera' ? '● Live camera' : '● Window capture';
+    d.onclick = goLive; box.appendChild(d);
+  }
+  S.images.forEach(img => {
+    const d = document.createElement('div');
+    d.className = 'thumb' + (S.mode === 'image' && S.cur === img ? ' on' : '');
+    d.innerHTML = `<img alt=""><div class="cap"><span></span><span>${img.spores.length}</span></div><button class="x" title="Remove">×</button>`;
+    d.querySelector('img').src = img.thumb;
+    d.querySelector('.cap span').textContent = img.name;
+    const x = d.querySelector('.x');
+    if (armedRemove === img.id) { x.classList.add('armed'); x.textContent = 'Remove?'; }
+    x.onclick = e => {
+      e.stopPropagation();
+      if (armedRemove !== img.id && (img.spores.length || img.lines.length || img.counts.length)) { armedRemove = img.id; renderThumbs(); setTimeout(() => { if (armedRemove === img.id) { armedRemove = null; renderThumbs(); } }, 3000); return; }
+      armedRemove = null;
+      S.images = S.images.filter(i => i !== img);
+      if (S.cur === img) { S.cur = S.images[S.images.length - 1] || null; if (S.cur) showImage(S.cur); else if (S.stream) goLive(); else { S.mode = 'empty'; updateHint(); } }
+      renumber(); S.dirty = true;
+    };
+    d.onclick = () => showImage(img);
+    box.appendChild(d);
+  });
+}
+
+let utifLoading = null;
+function loadUTIF() {
+  if (window.UTIF) return Promise.resolve();
+  return utifLoading || (utifLoading = new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.js';
+    s.onload = res; s.onerror = () => rej(new Error('Could not load the TIFF reader'));
+    document.head.appendChild(s);
+  }));
+}
+/* phones and tablets cannot hold very large canvases (iOS stops at about 16 megapixels), so big photos are reduced there */
+const MAX_PX = COARSE ? 16e6 : 60e6;
+function fitForDevice(src, w, h, name, blob) {
+  if (w * h <= MAX_PX) return addImage(src, name, w, h, blob);
+  const k = Math.sqrt(MAX_PX / (w * h)), nw = Math.floor(w * k), nh = Math.floor(h * k);
+  const c = document.createElement('canvas'); c.width = nw; c.height = nh; c.getContext('2d').drawImage(src, 0, 0, nw, nh);
+  toast(`This photo was reduced to ${nw}×${nh} px to fit this device's memory.`);
+  return addImage(c, name, nw, nh, new Promise(res => c.toBlob(res, 'image/jpeg', 0.95)));
+}
+function decodeWithImg(f) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(f), im = new Image();
+    im.onload = () => { URL.revokeObjectURL(url); res(im); };
+    im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('decode failed')); };
+    im.src = url;
+  });
+}
+async function loadFile(f) {
+  try {
+    const bmp = await createImageBitmap(f);
+    fitForDevice(bmp, bmp.width, bmp.height, f.name, f);
+    return;
+  } catch {}
+  try {
+    // older Safari and some formats (e.g. HEIC in Safari) decode through an <img> but not createImageBitmap
+    const im = await decodeWithImg(f);
+    if (im.naturalWidth) { fitForDevice(im, im.naturalWidth, im.naturalHeight, f.name, f); return; }
+  } catch {}
+  if (/\.tiff?$/i.test(f.name) || f.type === 'image/tiff') {
+    try {
+      await loadUTIF();
+      const buf = await f.arrayBuffer();
+      const ifds = UTIF.decode(buf); UTIF.decodeImage(buf, ifds[0]);
+      const rgba = UTIF.toRGBA8(ifds[0]), w = ifds[0].width, h = ifds[0].height;
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer), w, h), 0, 0);
+      fitForDevice(c, w, h, f.name, canvasBlob(c));
+      return;
+    } catch (e) { toast(`Could not open ${f.name}: ${e.message}`); return; }
+  }
+  toast(`Could not open ${f.name}`);
+}
+async function loadFiles(list) { for (const f of list) if (f.type.startsWith('image/') || /\.(tiff?|heic|jpe?g|png|bmp|webp)$/i.test(f.name)) await loadFile(f); renumber(); }
+
+$('btnOpen').onclick = () => $('file').click();
+$('file').onchange = e => { loadFiles([...e.target.files]); e.target.value = ''; };
+main.addEventListener('dragover', e => { e.preventDefault(); main.classList.add('drop'); });
+main.addEventListener('dragleave', e => { if (e.target === main || !main.contains(e.relatedTarget)) main.classList.remove('drop'); });
+main.addEventListener('drop', e => { e.preventDefault(); main.classList.remove('drop'); loadFiles([...e.dataTransfer.files]); });
+window.addEventListener('paste', e => {
+  if (e.target.matches && e.target.matches('input')) return;
+  const files = [...(e.clipboardData?.items || [])].filter(i => i.kind === 'file').map(i => i.getAsFile()).filter(Boolean);
+  if (files.length) { e.preventDefault(); files.forEach((f, i) => { if (!f.name || f.name === 'image.png') Object.defineProperty(f, 'name', { value: `Pasted ${time()}${i ? ' ' + (i + 1) : ''}` }); }); loadFiles(files); }
+});
+const time = () => new Date().toTimeString().slice(0, 8);
+
+/* ---------- live camera / window capture ---------- */
+async function startStream(kind, deviceId) {
+  stopStream();
+  try {
+    let stream;
+    if (kind === 'camera') {
+      const v = { width: { ideal: 4096 }, height: { ideal: 3072 } };
+      if (deviceId) v.deviceId = { exact: deviceId }; else if (COARSE) v.facingMode = { ideal: 'environment' };   // phone: back camera, e.g. held to the eyepiece
+      stream = await navigator.mediaDevices.getUserMedia({ video: v, audio: false });
+    } else {
+      stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+    }
+    S.stream = stream; S.streamKind = kind; FM.best = 0; FM.val = 0;
+    stream.getVideoTracks()[0].addEventListener('ended', () => { if (S.stream === stream) stopStream(); });
+    video.srcObject = stream;
+    await video.play().catch(() => {});
+    if (kind === 'camera') listCameras(stream.getVideoTracks()[0].getSettings().deviceId);
+    goLive();
+  } catch (e) {
+    S.stream = null; S.streamKind = null;
+    if (e.name === 'NotAllowedError') toast(kind === 'camera' ? 'Camera access was blocked. Allow it in the browser’s site settings.' : 'Window capture was cancelled or blocked.');
+    else if (e.name === 'NotFoundError') toast('No camera found. If your microscope camera only works in its own app, use Capture a window.');
+    else toast('Could not start: ' + e.message);
+    updateHint(); renderThumbs();
+  }
+}
+function stopStream() {
+  if (S.stream) S.stream.getTracks().forEach(t => t.stop());
+  S.stream = null; S.streamKind = null; video.srcObject = null;
+  if (S.mode === 'live') { S.mode = S.cur ? 'image' : 'empty'; if (S.cur) fit(); }
+  renderThumbs(); updateHint(); syncProfileUI(); S.dirty = true;
+}
+async function listCameras(currentId) {
+  const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+  const sel = $('camSel'); sel.innerHTML = '';
+  devs.forEach((d, i) => { const o = document.createElement('option'); o.value = d.deviceId; o.textContent = d.label || `Camera ${i + 1}`; if (d.deviceId === currentId) o.selected = true; sel.appendChild(o); });
+}
+$('camSel').onchange = e => startStream('camera', e.target.value);
+$('btnCam').onclick = () => S.streamKind === 'camera' ? stopStream() : startStream('camera');
+$('btnWin').onclick = () => S.streamKind === 'window' ? stopStream() : startStream('window');
+video.addEventListener('resize', () => {
+  const changed = S.liveW && (S.liveW !== video.videoWidth || S.liveH !== video.videoHeight);
+  S.liveW = video.videoWidth; S.liveH = video.videoHeight;
+  if (S.mode === 'live') { fit(); syncProfileUI(); }
+  if (changed && S.streamKind === 'window') toast('The captured window changed size. Calibration only holds at the size it was made at.');
+});
+function goLive() {
+  if (!S.stream) return;
+  cancelDrawing(); S.pending = null; S.poly = null;
+  S.mode = 'live'; S.liveW = video.videoWidth; S.liveH = video.videoHeight;
+  fit(); renderThumbs(); syncProfileUI(); updateHint(); adStatus();
+}
+function freeze() {
+  if (S.mode !== 'live' || video.readyState < 2) return;
+  const w = video.videoWidth, h = video.videoHeight, c = document.createElement('canvas');
+  c.width = w; c.height = h; c.getContext('2d').drawImage(video, 0, 0, w, h);
+  addImage(c, `Frame ${time()}`, w, h, canvasBlob(c));
+  renumber();
+}
+$('btnFreeze').onclick = freeze;
+$('btnLive').onclick = goLive;
+
+/* ---------- calibration ---------- */
+function syncProfileUI() {
+  const sel = $('profSel'); sel.innerHTML = '';
+  const none = document.createElement('option'); none.value = ''; none.textContent = S.profiles.length ? 'Not calibrated' : 'None yet, calibrate first'; sel.appendChild(none);
+  const curId = S.mode === 'image' && S.cur ? S.cur.profileId : S.activeProfile;
+  S.profiles.forEach(p => {
+    const o = document.createElement('option'); o.value = p.id;
+    o.textContent = `${p.name} (${p.umPerPx.toPrecision(4)} µm/px)`; o.title = p.refW ? `Calibrated at ${p.refW} px wide` : '';
+    if (p.id === curId) o.selected = true; sel.appendChild(o);
+  });
+  $('btnDelProf').disabled = !curId;
+  const pp = prof(curId), uu = S.mode === 'live' ? umpx(null) : S.cur ? umpx(S.cur) : null;
+  $('calPill').classList.toggle('ok', !!uu);
+  $('calPillTxt').innerHTML = uu ? `<span class="long">Calibrated · </span>${uu.toPrecision(3)} µm/px` : S.mode === 'empty' ? 'Calibration' : 'Not calibrated';
+  $('calPill').title = uu && pp ? `Calibration: ${pp.name}` : 'Calibration';
+  const img = S.mode === 'image' ? S.cur : null, w = S.mode === 'live' ? S.liveW : img?.w;
+  const p = prof(curId), warn = $('calWarn');
+  if (S.mode !== 'empty' && mismatch(img)) {
+    warn.innerHTML = `This objective was calibrated on ${p.refW} px wide images; this one is ${w} px wide. Recalibrate, or if it is the same camera at a different resolution, ` +
+      (img ? `<a href="#" id="rescale">rescale for this image</a>.` : 'freeze a frame and rescale it.');
+    warn.classList.remove('hidden');
+    const a = $('rescale'); if (a) a.onclick = e => { e.preventDefault(); img.rescale = true; syncProfileUI(); updateStats(); save(); S.dirty = true; };
+  } else if (img && img.rescale && p && p.refW && p.refW !== img.w) {
+    warn.textContent = `Rescaled from ${p.refW} px to ${img.w} px wide.`; warn.classList.remove('hidden');
+  } else warn.classList.add('hidden');
+}
+$('profSel').onchange = e => {
+  const id = e.target.value ? Number(e.target.value) : null;
+  S.activeProfile = id;
+  if (S.mode === 'image' && S.cur) { S.cur.profileId = id; S.cur.rescale = false; }
+  saveProfiles(); syncProfileUI(); updateStats(); updateHint(); save(); S.dirty = true;
+};
+$('btnDelProf').onclick = () => {
+  const id = S.mode === 'image' && S.cur ? S.cur.profileId : S.activeProfile;
+  const p = prof(id); if (!p) return;
+  const btn = $('btnDelProf');
+  if (btn.dataset.armed !== String(id)) { btn.dataset.armed = id; btn.textContent = `Delete ${p.name}?`; setTimeout(() => { btn.dataset.armed = ''; btn.textContent = 'Delete'; }, 3000); return; }
+  btn.dataset.armed = ''; btn.textContent = 'Delete';
+  S.profiles = S.profiles.filter(q => q.id !== id);
+  S.images.forEach(i => { if (i.profileId === id) i.profileId = null; });
+  if (S.activeProfile === id) S.activeProfile = null;
+  saveProfiles(); syncProfileUI(); updateStats(); save(); S.dirty = true;
+};
+function addProfile(name, umPerPx, refW, refH) {
+  const same = S.profiles.find(q => Math.abs(q.umPerPx - umPerPx) / umPerPx < 0.005 && (q.refW || null) === (refW || null));
+  if (same) {
+    S.activeProfile = same.id;
+    if (S.mode === 'image' && S.cur) { S.cur.profileId = same.id; S.cur.rescale = false; }
+    saveProfiles(); syncProfileUI(); updateStats(); updateHint(); save(); S.dirty = true;
+    toast(`Calibrated with ${same.name}: ${same.umPerPx.toPrecision(4)} µm per pixel`); return;
+  }
+  const p = { id: Date.now(), name: name || `Objective ${S.profiles.length + 1}`, umPerPx, refW: refW || null, refH: refH || null };
+  S.profiles.push(p); S.activeProfile = p.id;
+  if (S.mode === 'image' && S.cur) { S.cur.profileId = p.id; S.cur.rescale = false; }
+  S.images.forEach(i => { if (i.profileId == null && (!refW || i.w === refW)) i.profileId = p.id; });
+  saveProfiles(); syncProfileUI(); updateStats(); updateHint(); save(); S.dirty = true;
+  toast(`Saved ${p.name}: ${umPerPx.toPrecision(4)} µm per pixel`);
+}
+$('btnCal').onclick = () => {
+  if (S.mode === 'live') freeze();
+  if (S.tool !== 'calibrate') S.prevTool = S.tool;
+  S.tool = 'calibrate'; S.calLine = null; S.pending = null; S.poly = null; cancelDrawing();
+  $('calPop').classList.add('hidden'); $('manBox').classList.add('hidden');
+  $('calBox').classList.remove('hidden'); $('calForm').classList.add('hidden');
+  $('calMsg').textContent = S.cur ? 'Drag from one end of something with a known length to the other: the scale bar printed on a photo, or a stretch of a stage micrometer (10 divisions of a 0.01 mm scale = 100 µm). Zoom in for accuracy.' : 'Open a photo with a scale bar, or of a stage micrometer, then drag along the known distance.';
+  if (S.cur) {
+    const img = S.cur, bar = findScaleBar(img);
+    if (bar) {
+      S.calLine = bar; showCalForm(true);
+      readBarLabel(img, bar).then(val => {
+        if (!val || S.calLine !== bar || $('calDist').value) return;
+        $('calDist').value = val; $('calSave').textContent = `Calibrate to ${val} µm`;
+        $('calPopMsg').innerHTML = `<b>Found a ${val} µm scale bar</b> (green line). If the number is wrong, change it below.`;
+      });
+    }
+  }
+  updateHint(); S.dirty = true;
+};
+function showCalForm(auto) {
+  const px = dist(S.calLine[0], S.calLine[1]);
+  $('calForm').classList.remove('hidden'); $('calBox').classList.add('hidden');
+  $('calPopMsg').innerHTML = auto
+    ? `<b>Found a scale bar</b> (green line, ${px.toFixed(0)} px). Type the number printed on it. If the line is wrong, drag its ends or draw a new one.`
+    : `Line is ${px.toFixed(1)} px long. Drag its ends to adjust, or draw it again.`;
+  $('calMsg').textContent = 'Type the length of the green line in the box over the image.';
+  $('calSave').textContent = 'Save calibration';
+  $('calDist').focus();
+}
+function calibrateImage(img) {
+  img.barChecked = true; showImage(img);
+  $('btnCal').click();
+}
+/* ---------- automatic calibration from a printed scale bar ----------
+   When a photo is first opened, look for a scale bar; if there is one, read its label (e.g. "20 µm")
+   with OCR and offer to calibrate to it in one click. */
+async function autoBar(img) {
+  if (img.barChecked || S.cur !== img || S.mode !== 'image' || S.tool === 'calibrate' || S.drawing || S.pending) return;
+  img.barChecked = true; save();
+  let bar = null; try { bar = findScaleBar(img); } catch {}
+  if (!bar || S.cur !== img || S.mode !== 'image' || S.tool === 'calibrate') return;
+  S.prevTool = S.tool; S.tool = 'calibrate'; S.calLine = bar; S.pending = null; S.poly = null;
+  $('manBox').classList.add('hidden');
+  showCalForm(true);
+  $('calDist').value = '';
+  $('calPopMsg').innerHTML = '<b>Found a scale bar</b> on this photo (green line). Reading its label…';
+  updateHint(); S.dirty = true;
+  const val = await readBarLabel(img, bar);
+  if (S.cur !== img || S.tool !== 'calibrate' || S.calLine !== bar) return;
+  const px = dist(bar[0], bar[1]), u = umpx(img);
+  if (val && u && Math.abs(u * px - val) / val < 0.02) { endCal(); toast(`This photo's ${val} µm scale bar matches its calibration already.`); return; }
+  if (val) {
+    $('calDist').value = val;
+    $('calPopMsg').innerHTML = `<b>Found a ${val} µm scale bar</b> (green line). Calibrate this photo to it? If the number is wrong, change it below.`;
+    $('calSave').textContent = `Calibrate to ${val} µm`;
+  } else {
+    $('calPopMsg').innerHTML = '<b>Found a scale bar</b> (green line) but could not read its number. Type the length printed on it.';
+  }
+  $('calDist').focus(); $('calDist').select();
+}
+let ocrP = null;
+function ocrWorker() {
+  return ocrP || (ocrP = new Promise((res, rej) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+    sc.onload = async () => {
+      try {
+        const w = await Tesseract.createWorker('eng');
+        await w.setParameters({ tessedit_char_whitelist: '0123456789.,µμumnpy ', tessedit_pageseg_mode: '11' });
+        res(w);
+      } catch (e) { ocrP = null; rej(e); }
+    };
+    sc.onerror = () => { ocrP = null; rej(new Error('OCR unavailable')); };
+    document.head.appendChild(sc);
+  }));
+}
+function parseScaleText(text) {
+  const t = text.replace(/,/g, '.').replace(/\s+/g, ' ');
+  const m = t.match(/(\d+(?:\.\d+)?)\s*([µμupy]m|mm|nm)/i);
+  if (m) {
+    let v = parseFloat(m[1]); const unit = m[2].toLowerCase();
+    if (unit === 'mm') v *= 1000; else if (unit === 'nm') v /= 1000;
+    return v > 0 && v < 5000 ? +v.toPrecision(6) : null;
+  }
+  const n = t.match(/(^|\s)(\d+(?:\.\d+)?)(\s|$)/);
+  return n && +n[2] > 0 && +n[2] < 5000 ? +n[2] : null;
+}
+async function readBarLabel(img, bar) {
+  try {
+    const worker = await ocrWorker();
+    const len = dist(bar[0], bar[1]), th = bar.thick || 4, padX = len * 0.3, padY = Math.max(40, len * 0.35);
+    const x0 = Math.max(0, Math.floor(bar[0].x - padX)), x1 = Math.min(img.w, Math.ceil(bar[1].x + padX));
+    const y0 = Math.max(0, Math.floor(bar[0].y - padY)), y1 = Math.min(img.h, Math.ceil(bar[0].y + padY));
+    const cw = x1 - x0, ch = y1 - y0, k = Math.max(1, Math.min(4, 900 / cw));
+    const src = document.createElement('canvas'); src.width = Math.round(cw * k); src.height = Math.round(ch * k);
+    const g = src.getContext('2d', { willReadFrequently: true }); g.drawImage(img.src, x0, y0, cw, ch, 0, 0, src.width, src.height);
+    const d = g.getImageData(0, 0, src.width, src.height), px = d.data, col = bar.col || [0, 0, 0];
+    const barTop = (bar[0].y - th / 2 - y0) * k - 2 * k, barBot = (bar[0].y + th / 2 - y0) * k + 2 * k;
+    const variants = [];
+    // 1. keep only pixels the colour of the bar (labels are usually printed in the same colour), bar itself removed
+    const a = new ImageData(src.width, src.height);
+    for (let i = 0, y = 0; i < px.length; i += 4) {
+      y = ((i / 4) / src.width) | 0;
+      const near = Math.abs(px[i] - col[0]) + Math.abs(px[i + 1] - col[1]) + Math.abs(px[i + 2] - col[2]) < 150 && !(y >= barTop && y <= barBot);
+      const v = near ? 0 : 255; a.data[i] = a.data[i + 1] = a.data[i + 2] = v; a.data[i + 3] = 255;
+    }
+    variants.push(a);
+    // 2. plain greyscale, dark text on light
+    const b = new ImageData(src.width, src.height); let mean = 0;
+    for (let i = 0; i < px.length; i += 4) mean += px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11;
+    mean /= px.length / 4;
+    for (let i = 0; i < px.length; i += 4) {
+      let v = px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11; if (mean < 128) v = 255 - v;
+      b.data[i] = b.data[i + 1] = b.data[i + 2] = v; b.data[i + 3] = 255;
+    }
+    variants.push(b);
+    for (const v of variants) {
+      g.putImageData(v, 0, 0);
+      const { data } = await worker.recognize(src);
+      const val = parseScaleText(data.text || '');
+      if (val) return val;
+    }
+  } catch {}
+  return null;
+}
+/* Printed scale bar: the longest straight horizontal run of one solid colour that stands out
+   from the image's usual colour, 2 px or more thick, with clean edges above and below. */
+function findScaleBar(img) {
+  const w = img.w, h = img.h;
+  if (w * h > 40e6) return null;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img.src, 0, 0);
+  const d = g.getImageData(0, 0, w, h).data;
+  const sr = [], sg = [], sb = [];
+  for (let i = 0; i < 4000; i++) { const k = (Math.floor(Math.random() * w * h)) * 4; sr.push(d[k]); sg.push(d[k + 1]); sb.push(d[k + 2]); }
+  const med = a => a.sort((x, y) => x - y)[a.length >> 1], mr = med(sr), mg = med(sg), mb = med(sb);
+  const minLen = Math.max(20, w * 0.04), rows = [];
+  for (let y = 0; y < h; y++) {
+    let best = null, x = 0;
+    while (x < w) {
+      const k = (y * w + x) * 4, r = d[k], gg = d[k + 1], b = d[k + 2];
+      const sat = Math.max(r, gg, b) - Math.min(r, gg, b);
+      const distinct = Math.hypot(r - mr, gg - mg, b - mb) > 70 && (sat > 90 || Math.max(r, gg, b) < 50 || Math.min(r, gg, b) > 245);
+      if (!distinct) { x++; continue; }
+      let x1 = x + 1;
+      while (x1 < w) { const q = (y * w + x1) * 4; if (Math.abs(d[q] - r) + Math.abs(d[q + 1] - gg) + Math.abs(d[q + 2] - b) > 90) break; x1++; }
+      if (x1 - x >= minLen && (!best || x1 - x > best.x1 - best.x0)) best = { x0: x, x1, col: [r, gg, b] };
+      x = x1;
+    }
+    rows[y] = best;
+  }
+  let top = null;
+  for (let y = 0; y < h; y++) {
+    const r0 = rows[y]; if (!r0) continue;
+    let y1 = y + 1;
+    while (y1 < h && rows[y1] && Math.abs(rows[y1].x0 - r0.x0) <= 3 && Math.abs(rows[y1].x1 - r0.x1) <= 3) y1++;
+    const thick = y1 - y, len = r0.x1 - r0.x0;
+    const spill = yy => {
+      if (yy < 0 || yy >= h) return 0;
+      let same = 0;
+      for (let x = r0.x0; x < r0.x1; x++) { const q = (yy * w + x) * 4; if (Math.abs(d[q] - r0.col[0]) + Math.abs(d[q + 1] - r0.col[1]) + Math.abs(d[q + 2] - r0.col[2]) <= 90) same++; }
+      return same / len;
+    };
+    const gap = Math.max(2, thick);
+    if (spill(y - gap) < 0.3 && spill(y1 - 1 + gap) < 0.3 && thick >= 2 && thick <= Math.max(4, h * 0.04) && len > thick * 8 && (!top || len > top.len)) top = { len, x0: r0.x0, x1: r0.x1, y: (y + y1) / 2, thick, col: r0.col };
+    y = y1 - 1;
+  }
+  if (!top) return null;
+  const bar = [{ x: top.x0, y: top.y }, { x: top.x1, y: top.y }]; bar.thick = top.thick; bar.col = top.col;
+  return bar;
+}
+function endCal() {
+  if (S.tool === 'calibrate') S.tool = S.prevTool || 'spore';
+  S.calLine = null; $('calBox').classList.add('hidden'); $('calForm').classList.add('hidden'); $('calSave').textContent = 'Save calibration'; $('calDist').value = ''; updateHint(); S.dirty = true;
+}
+$('calCancel').onclick = endCal; $('calCancel2').onclick = endCal;
+$('calSave').onclick = () => {
+  const d = parseFloat($('calDist').value);
+  if (!S.calLine || !(d > 0)) { toast('Enter the known distance in µm'); return; }
+  addProfile($('calName').value.trim() || `${S.cur.w} px wide, ${d} µm bar`, d / dist(S.calLine[0], S.calLine[1]), S.cur.w, S.cur.h);
+  endCal();
+};
+$('calDist').addEventListener('keydown', e => { if (e.key === 'Enter') $('calSave').click(); });
+$('calName').addEventListener('keydown', e => { if (e.key === 'Enter') $('calSave').click(); });
+$('btnManual').onclick = () => {
+  $('manBox').classList.remove('hidden'); if (S.tool === 'calibrate') endCal();
+  const w = S.mode === 'live' ? S.liveW : S.cur?.w; $('manW').value = w || '';
+  $('manVal').focus();
+};
+$('manCancel').onclick = () => $('manBox').classList.add('hidden');
+$('manSave').onclick = () => {
+  const u = parseFloat($('manVal').value), w = parseInt($('manW').value, 10) || null;
+  if (!(u > 0)) { toast('Enter µm per pixel'); return; }
+  addProfile($('manName').value.trim(), u, w, null);
+  $('manBox').classList.add('hidden');
+};
+
+/* ---------- sub-pixel edge snapping ----------
+   Along the measuring line, sample a brightness profile around each end, smooth it, and move the end to the
+   nearest edge where the brightness changes in the expected direction (spore → background), located to a
+   fraction of a pixel by fitting a parabola to the gradient peak. Five parallel profiles 1 px apart give the
+   spread, reported as the measurement's ± uncertainty. */
+const GC = { img: null, g: null };
+function gray(img) {
+  if (GC.img === img) return GC.g;
+  const c = document.createElement('canvas'); c.width = img.w; c.height = img.h;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img.src, 0, 0);
+  const d = x.getImageData(0, 0, img.w, img.h).data, g = new Uint8Array(img.w * img.h);
+  for (let i = 0; i < g.length; i++) g[i] = (d[i * 4] * 77 + d[i * 4 + 1] * 150 + d[i * 4 + 2] * 29) >> 8;
+  GC.img = img; GC.g = g; return g;
+}
+function bil(g, w, h, x, y) {
+  x = Math.max(0, Math.min(w - 1.001, x)); y = Math.max(0, Math.min(h - 1.001, y));
+  const x0 = x | 0, y0 = y | 0, fx = x - x0, fy = y - y0, i = y0 * w + x0;
+  return g[i] * (1 - fx) * (1 - fy) + g[i + 1] * fx * (1 - fy) + g[i + w] * (1 - fx) * fy + g[i + w + 1] * fx * fy;
+}
+const KER = (() => { const k = []; let s = 0; for (let i = -8; i <= 8; i++) { const e = Math.exp(-(i * i) / 32); k.push(e); s += e; } return k.map(v => v / s); })();
+function edgeAt(g, w, h, p, ux, uy, ox, oy, win, out, pol) {
+  const st = 0.25, n = Math.ceil(win / st), N = 2 * n + 1, v = new Float32Array(N), sm = new Float32Array(N);
+  for (let i = 0; i < N; i++) { const t = (i - n) * st; v[i] = bil(g, w, h, p.x + ux * t + ox, p.y + uy * t + oy); }
+  for (let i = 0; i < N; i++) { let a = 0; for (let k = 0; k < KER.length; k++) a += v[Math.max(0, Math.min(N - 1, i + k - 8))] * KER[k]; sm[i] = a; }
+  const s = new Float32Array(N); let mx = 0;
+  for (let i = 1; i < N - 1; i++) {
+    const gOut = (sm[i + 1] - sm[i - 1]) / (2 * st) * out;     // brightness change moving outward
+    s[i] = pol === 0 ? Math.abs(gOut) : Math.max(0, gOut * pol);
+    if (s[i] > mx) mx = s[i];
+  }
+  if (mx < 1.5) return null;
+  let best = null;
+  for (let i = 2; i < N - 2; i++) {
+    if (s[i] >= s[i - 1] && s[i] > s[i + 1] && s[i] >= mx * 0.3) {
+      const den = s[i - 1] - 2 * s[i] + s[i + 1], off = den ? 0.5 * (s[i - 1] - s[i + 1]) / den : 0;
+      const t = (i - n + off) * st;
+      if (best == null || Math.abs(t) < Math.abs(best)) best = t;
+    }
+  }
+  return best;
+}
+function refineSeg(img, a, b) {
+  const L = dist(a, b); if (L < 5) return null;
+  const g = gray(img), ux = (b.x - a.x) / L, uy = (b.y - a.y) / L, nx = -uy, ny = ux;
+  const win = Math.max(3, Math.min(L * 0.15, 25));
+  const mode = $('findMode').value, pol = mode === 'darker' ? 1 : mode === 'lighter' ? -1 : 0;
+  const res = [];
+  for (const k of [-2, -1, 0, 1, 2]) {
+    const o = k * Math.min(1, L * 0.02);
+    const ta = edgeAt(g, img.w, img.h, a, ux, uy, nx * o, ny * o, win, -1, pol);
+    const tb = edgeAt(g, img.w, img.h, b, ux, uy, nx * o, ny * o, win, 1, pol);
+    if (ta != null && tb != null) res.push({ k, ta, tb, len: L + tb - ta });
+  }
+  const c = res.find(r => r.k === 0); if (!c) return null;
+  let err = 0.5;
+  if (res.length >= 3) { const m = res.reduce((s, r) => s + r.len, 0) / res.length; err = Math.max(0.1, Math.sqrt(res.reduce((s, r) => s + (r.len - m) ** 2, 0) / (res.length - 1))); }
+  return { a: { x: a.x + ux * c.ta, y: a.y + uy * c.ta }, b: { x: b.x + ux * c.tb, y: b.y + uy * c.tb }, err };
+}
+function snapSpore(img, sp) {
+  sp.err = sp.err || {};
+  for (const key of ['L', 'W']) {
+    if (!sp[key]) continue;
+    const r = refineSeg(img, sp[key][0], sp[key][1]);
+    if (r) { sp[key] = [r.a, r.b]; sp.err[key] = r.err; }
+  }
+}
+
+/* ---------- pointer input ---------- */
+function cancelDrawing() { S.drawing = null; S.dragHandle = null; S.dirty = true; }
+function hitHandle(p) {
+  if (S.mode !== 'image' || !S.cur) return null;
+  const r = HIT(); let best = null, bd = r;
+  const consider = ln => { for (let i = 0; i < ln.length; i++) { const d = dist(ln[i], p); if (d < bd) { bd = d; best = { ln, i }; } } };
+  if (S.tool === 'calibrate') { if (S.calLine) consider(S.calLine); return best; }
+  if (S.tool === 'spore') {
+    S.cur.spores.forEach(sp => { consider(sp.L); if (sp.W) consider(sp.W); best && !best.sp && (best.sp = sp); });
+    if (S.pending) consider(S.pending.L);
+  }
+  if (S.tool === 'line' && !S.poly) S.cur.lines.forEach(l => consider(l.pts));
+  return best;
+}
+function hitSpore(p) {
+  if (!S.cur) return null;
+  return S.cur.spores.find(sp => sp.L.some(q => dist(q, p) < HIT()) || (sp.W && sp.W.some(q => dist(q, p) < HIT()))) || null;
+}
+function finishLine(alt) {
+  const d = S.drawing; S.drawing = null;
+  if (!d || dist(d.a, d.b) * S.view.s < 3) { S.dirty = true; return; }
+  if (d.kind === 'cal') { S.calLine = [d.a, d.b]; showCalForm(false); }
+  else if (d.kind === 'L' && round()) {
+    const sp = { id: uid(), n: S.nextSpore++, L: [d.a, d.b], W: null };
+    if ($('snapChk').checked && !alt) snapSpore(S.cur, sp);
+    S.cur.spores.push(sp); renumber(); save();
+  } else if (d.kind === 'L') {
+    S.pending = { L: [d.a, d.b] };
+  } else if (d.kind === 'W') {
+    const sp = { id: uid(), n: S.nextSpore++, L: S.pending.L, W: [d.a, d.b] };
+    if ($('snapChk').checked && !alt) snapSpore(S.cur, sp);
+    S.cur.spores.push(sp); S.pending = null; renumber(); save();
+  }
+  updateHint(); S.dirty = true;
+}
+function finishPoly() {
+  if (!S.poly) return;
+  const pts = S.poly.pts.filter((p, i, a) => i === 0 || dist(p, a[i - 1]) * S.view.s > 2);
+  S.poly = null;
+  if (pts.length >= 2) { S.cur.lines.push({ id: uid(), name: '', pts }); updateStats(); save(); }
+  updateHint(); S.dirty = true;
+}
+function pos(e) { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+cv.addEventListener('contextmenu', e => e.preventDefault());
+const PT = new Map();   // active pointers, for two-finger pinch and pan
+function startPinch() {
+  const [a, b] = [...PT.values()], mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  // a second finger cancels whatever the first one started
+  if (S.drawing && S.drawing.down) S.drawing = null;
+  if (S.dragHandle) { S.dragHandle.ln[S.dragHandle.i] = S.dragHandle.orig; S.dragHandle = null; }
+  S.pan = null; S.touchPt = null;
+  S.pinch = { d0: dist(a, b) || 1, s0: S.view.s, imgMid: toImg(mid.x, mid.y) };
+}
+cv.addEventListener('pointerdown', e => {
+  try { cv.setPointerCapture(e.pointerId); } catch {}
+  S.lastPointer = e.pointerType;
+  const m = pos(e), p = toImg(m.x, m.y);
+  PT.set(e.pointerId, m);
+  if (PT.size >= 2) { startPinch(); S.dirty = true; return; }
+  if (S.pinch) return;
+  if (e.button === 1 || e.button === 2 || S.space || S.mode !== 'image') { S.pan = { x: m.x, y: m.y, ox: S.view.ox, oy: S.view.oy }; cv.style.cursor = 'grabbing'; return; }
+  if (e.button !== 0) return;
+  if (e.pointerType !== 'mouse') S.touchPt = m;
+  if (S.drawing && S.drawing.click) { S.drawing.b = p; finishLine(e.altKey); return; }
+  if (S.cur && S.cur.cands && S.tool === 'spore' && !S.pending && !hitHandle(p)) {
+    const c = hitCand(p); if (c) { c.sel = !c.sel; adStatus(); S.dirty = true; return; }
+  }
+  const h = hitHandle(p);
+  if (h) { h.orig = { ...h.ln[h.i] }; S.dragHandle = h; S.dirty = true; return; }
+  if (S.tool === 'line') { if (!S.poly) S.poly = { pts: [] }; S.poly.pts.push(p); updateHint(); S.dirty = true; return; }
+  if (S.tool === 'count') {
+    const i = S.cur.counts.findIndex(q => dist(q, p) < HIT());
+    if (i >= 0) S.cur.counts.splice(i, 1); else S.cur.counts.push(p);
+    updateStats(); save(); S.dirty = true; return;
+  }
+  const kind = S.tool === 'calibrate' ? 'cal' : S.pending ? 'W' : 'L';
+  if (kind === 'cal') S.calLine = null;
+  S.drawing = { kind, a: p, b: p, down: true, click: false };
+  updateHint();
+});
+cv.addEventListener('dblclick', () => { if (S.tool === 'line') finishPoly(); });
+cv.addEventListener('pointermove', e => {
+  const m = pos(e), p = toImg(m.x, m.y); S.mouse = m;
+  if (PT.has(e.pointerId)) PT.set(e.pointerId, m);
+  if (S.pinch) {
+    if (PT.size >= 2) {
+      const [a, b] = [...PT.values()], mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      S.view.s = Math.max(0.02, Math.min(40, S.pinch.s0 * dist(a, b) / S.pinch.d0));
+      S.view.ox = mid.x - S.pinch.imgMid.x * S.view.s; S.view.oy = mid.y - S.pinch.imgMid.y * S.view.s;
+      S.dirty = true;
+    }
+    return;
+  }
+  if (S.pan) { S.view.ox = S.pan.ox + m.x - S.pan.x; S.view.oy = S.pan.oy + m.y - S.pan.y; S.dirty = true; return; }
+  if (e.pointerType !== 'mouse' && PT.has(e.pointerId)) S.touchPt = m;
+  if (S.dragHandle) { S.dragHandle.ln[S.dragHandle.i] = p; S.dirty = true; return; }
+  if (S.drawing) { S.drawing.b = p; S.dirty = true; return; }
+  if (S.poly) S.dirty = true;
+  if (e.pointerType === 'mouse') cv.style.cursor = S.space || S.mode !== 'image' ? 'grab' : hitHandle(p) ? 'move' : 'crosshair';
+});
+function pointerEnd(e, cancelled) {
+  PT.delete(e.pointerId);
+  S.touchPt = null;
+  if (S.pinch) { if (PT.size === 0) S.pinch = null; S.dirty = true; return; }
+  if (S.pan) { S.pan = null; cv.style.cursor = S.space || S.mode !== 'image' ? 'grab' : 'crosshair'; return; }
+  if (S.dragHandle) {
+    if (cancelled) { S.dragHandle.ln[S.dragHandle.i] = S.dragHandle.orig; S.dragHandle = null; S.dirty = true; return; }
+    if (S.tool === 'calibrate' && S.calLine) showCalForm(false);
+    const sp = S.dragHandle.sp;
+    if (sp && sp.err) { if (S.dragHandle.ln === sp.L) delete sp.err.L; else delete sp.err.W; }
+    S.dragHandle = null; updateStats(); save(); S.dirty = true; return;
+  }
+  if (S.drawing && S.drawing.down) {
+    if (cancelled) { S.drawing = null; S.dirty = true; updateHint(); return; }
+    S.drawing.down = false;
+    if (dist(S.drawing.a, S.drawing.b) * S.view.s < (e.pointerType === 'mouse' ? 4 : 10)) { S.drawing.click = true; updateHint(); return; }
+    finishLine(e.altKey);
+  }
+  S.dirty = true;
+}
+cv.addEventListener('pointerup', e => pointerEnd(e, false));
+cv.addEventListener('pointercancel', e => pointerEnd(e, true));
+cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') S.mouse = null; });
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  const m = pos(e);
+  const mouseWheel = e.deltaMode !== 0 || (e.deltaX === 0 && Math.abs(e.deltaY) >= 50 && Number.isInteger(e.deltaY));
+  if (e.ctrlKey || e.metaKey || mouseWheel) {
+    const k = e.ctrlKey ? 0.01 : 0.0015;
+    zoomAt(m.x, m.y, Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : k)));
+  } else { S.view.ox -= e.deltaX; S.view.oy -= e.deltaY; S.dirty = true; }
+}, { passive: false });
+// Safari on Mac sends trackpad pinches as gesture events rather than ctrl+wheel
+if (!navigator.maxTouchPoints) {
+  let g0 = null;
+  cv.addEventListener('gesturestart', e => { e.preventDefault(); g0 = { s: S.view.s, m: pos(e) }; });
+  cv.addEventListener('gesturechange', e => { e.preventDefault(); if (g0) zoomAt(g0.m.x, g0.m.y, (g0.s * e.scale) / S.view.s); });
+  cv.addEventListener('gestureend', e => { e.preventDefault(); g0 = null; });
+}
+/* magnifier above the finger, so the point being placed isn't hidden under it */
+const LOUPE = document.createElement('canvas');
+function drawLoupe() {
+  const t = S.touchPt; if (!t || !(S.drawing || S.dragHandle || (S.poly && S.mode === 'image'))) return;
+  const dpr = window.devicePixelRatio || 1, r = 62, z = 2.5, src = (r * 2) / z;
+  const c = cssSize(); let cx = t.x, cy = t.y - r - 46;
+  if (cy - r < 4) cy = t.y + r + 46;
+  cx = Math.max(r + 4, Math.min(c.w - r - 4, cx));
+  LOUPE.width = Math.round(r * 2 * dpr); LOUPE.height = LOUPE.width;
+  const l = LOUPE.getContext('2d');
+  l.drawImage(cv, (t.x - src / 2) * dpr, (t.y - src / 2) * dpr, src * dpr, src * dpr, 0, 0, LOUPE.width, LOUPE.height);
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.closePath();
+  ctx.fillStyle = '#1a1a1a'; ctx.fill(); ctx.save(); ctx.clip();
+  ctx.drawImage(LOUPE, cx - r, cy - r, r * 2, r * 2); ctx.restore();
+  ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(cx - 10, cy); ctx.lineTo(cx - 3, cy); ctx.moveTo(cx + 3, cy); ctx.lineTo(cx + 10, cy);
+  ctx.moveTo(cx, cy - 10); ctx.lineTo(cx, cy - 3); ctx.moveTo(cx, cy + 3); ctx.lineTo(cx, cy + 10); ctx.stroke();
+  ctx.restore();
+}
+
+/* ---------- undo / cancel (keys and buttons) ---------- */
+function cancelAction() {
+  if (S.drawing) cancelDrawing(); else if (S.poly) S.poly = null; else if (S.pending) S.pending = null;
+  else if (S.tool === 'calibrate') endCal(); else if (S.cur && S.cur.cands) adDiscard();
+  updateHint(); S.dirty = true;
+}
+function undo() {
+  if (S.drawing) cancelDrawing();
+  else if (S.poly) { S.poly.pts.pop(); if (!S.poly.pts.length) S.poly = null; }
+  else if (S.pending) S.pending = null;
+  else if (S.mode === 'image' && S.cur) {
+    if (S.tool === 'line' && S.cur.lines.length) S.cur.lines.pop();
+    else if (S.tool === 'count' && S.cur.counts.length) S.cur.counts.pop();
+    else if (S.tool === 'spore' && S.cur.spores.length) S.cur.spores.pop();
+    renumber(); save();
+  }
+  updateHint(); S.dirty = true;
+}
+$('btnUndo').onclick = undo; $('btnCancelDraw').onclick = cancelAction; $('btnFinish').onclick = () => finishPoly();
+/* ---------- keyboard ---------- */
+window.addEventListener('keydown', e => {
+  if (e.target.matches('input,select,textarea')) return;
+  if (e.code === 'Space') {
+    e.preventDefault();
+    if (S.mode === 'live') { if (!e.repeat) freeze(); return; }
+    if (!S.space) { S.space = true; cv.style.cursor = 'grab'; }
+    return;
+  }
+  if (e.key === 'Enter' && S.poly) { finishPoly(); return; }
+  if (e.key === 'Escape') cancelAction();
+  else if (e.key === 'Backspace' || e.key === 'Delete' || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z')) { e.preventDefault(); undo(); }
+  else if (e.key === '0' || e.key === 'f') fit();
+  else if (e.key === '1') actual();
+  else if (e.key === '=' || e.key === '+') { const c = cssSize(); zoomAt(c.w / 2, c.h / 2, 1.25); }
+  else if (e.key === '-') { const c = cssSize(); zoomAt(c.w / 2, c.h / 2, 0.8); }
+  else if (e.key === 'l' || e.key === 'L') goLive();
+});
+window.addEventListener('keyup', e => { if (e.code === 'Space') { S.space = false; cv.style.cursor = S.mode === 'image' ? 'crosshair' : 'grab'; } });
+$('btnFit').onclick = fit; $('btn1').onclick = actual;
+
+/* ---------- auto-detect ----------
+   Classical image analysis, no AI: estimate the background colour, mark pixels that differ from it,
+   tidy the mask and split it into blobs. Groups of touching spores are separated with a distance
+   transform (each spore has its own "peak" of distance from the edge). Each blob is then measured:
+   either its outer extent along and across its main axis (later snapped to the edge), or a smooth
+   ellipse fitted to its shape, which is not pulled out by warts or an apiculus. */
+const AD = { cache: null, timer: 0 };
+$('findMode').value = store.get('sporemeter.admode', 'darker');
+$('findSens').value = store.get('sporemeter.adsens', 50);
+$('findOutline').value = store.get('sporemeter.adoutline', 'outer');
+function integral(src, w, h, mask) {
+  const W1 = w + 1, I = new Float64Array(W1 * (h + 1)), C = mask ? new Float64Array(W1 * (h + 1)) : null;
+  for (let y = 0; y < h; y++) {
+    let rs = 0, rc = 0;
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x, m = mask ? mask[i] : 1;
+      rs += src[i] * m; I[(y + 1) * W1 + x + 1] = I[y * W1 + x + 1] + rs;
+      if (C) { rc += m; C[(y + 1) * W1 + x + 1] = C[y * W1 + x + 1] + rc; }
+    }
+  }
+  return { I, C, W1 };
+}
+function blur(src, w, h, r, mask, fallback) {
+  const { I, C, W1 } = integral(src, w, h, mask), out = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const y0 = Math.max(0, y - r), y1 = Math.min(h, y + r + 1);
+    for (let x = 0; x < w; x++) {
+      const x0 = Math.max(0, x - r), x1 = Math.min(w, x + r + 1);
+      const sum = I[y1 * W1 + x1] - I[y0 * W1 + x1] - I[y1 * W1 + x0] + I[y0 * W1 + x0];
+      const n = C ? C[y1 * W1 + x1] - C[y0 * W1 + x1] - C[y1 * W1 + x0] + C[y0 * W1 + x0] : (x1 - x0) * (y1 - y0);
+      out[y * w + x] = n > 0.5 ? sum / n : fallback[y * w + x];
+    }
+  }
+  return out;
+}
+function morph(m, w, h, grow) {
+  const out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let v = grow ? 0 : 1;
+    for (let dy = -1; dy <= 1 && v === (grow ? 0 : 1); dy++) {
+      const yy = y + dy; if (yy < 0 || yy >= h) continue;
+      for (let dx = -1; dx <= 1; dx++) {
+        const xx = x + dx; if (xx < 0 || xx >= w) continue;
+        const b = m[yy * w + xx];
+        if (grow && b) { v = 1; break; }
+        if (!grow && !b) { v = 0; break; }
+      }
+    }
+    out[y * w + x] = v;
+  }
+  return out;
+}
+function otsu(vals, max) {
+  const bins = 256, hist = new Float64Array(bins);
+  let n = 0;
+  for (let i = 0; i < vals.length; i++) { hist[Math.min(bins - 1, Math.floor(vals[i] / max * bins))]++; n++; }
+  let sumAll = 0; for (let i = 0; i < bins; i++) sumAll += i * hist[i];
+  let wB = 0, sumB = 0, best = 0, t = 0;
+  for (let i = 0; i < bins; i++) {
+    wB += hist[i]; if (!wB) continue; const wF = n - wB; if (!wF) break;
+    sumB += i * hist[i];
+    const mB = sumB / wB, mF = (sumAll - sumB) / wF, between = wB * wF * (mB - mF) ** 2;
+    if (between > best) { best = between; t = i; }
+  }
+  return (t + 0.5) / bins * max;
+}
+/* measure a blob given its pixel indices in a w-wide grid at scale f */
+function measureBlob(px, w, f, smooth) {
+  const n = px.length;
+  let sx = 0, sy = 0; for (const i of px) { sx += i % w; sy += (i / w) | 0; }
+  const cx = sx / n, cy = sy / n;
+  let xx = 0, yy = 0, xy = 0;
+  for (const i of px) { const dx = i % w - cx, dy = ((i / w) | 0) - cy; xx += dx * dx; yy += dy * dy; xy += dx * dy; }
+  xx /= n; yy /= n; xy /= n;
+  const th = 0.5 * Math.atan2(2 * xy, xx - yy), co = Math.cos(th), si = Math.sin(th);
+  let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+  for (const i of px) {
+    const dx = i % w - cx, dy = ((i / w) | 0) - cy, u = dx * co + dy * si, v = -dx * si + dy * co;
+    if (u < u0) u0 = u; if (u > u1) u1 = u; if (v < v0) v0 = v; if (v > v1) v1 = v;
+  }
+  let Lw = u1 - u0 + 1, Ww = v1 - v0 + 1, ccx = cx + co * (u0 + u1) / 2 - si * (v0 + v1) / 2, ccy = cy + si * (u0 + u1) / 2 + co * (v0 + v1) / 2;
+  const fit = n / (Math.PI / 4 * Lw * Ww);
+  if (smooth) {
+    const mid = (xx + yy) / 2, r = Math.sqrt(((xx - yy) / 2) ** 2 + xy * xy);
+    Lw = 4 * Math.sqrt(mid + r + 1 / 12); Ww = 4 * Math.sqrt(Math.max(0, mid - r) + 1 / 12); ccx = cx; ccy = cy;
+  }
+  const P = (x, y) => ({ x: (x + 0.5) / f, y: (y + 0.5) / f });
+  return {
+    area: n, fit, th, c: P(ccx, ccy), L: Lw / f, W: Ww / f,
+    Lp: [P(ccx - co * Lw / 2, ccy - si * Lw / 2), P(ccx + co * Lw / 2, ccy + si * Lw / 2)],
+    Wp: [P(ccx + si * Ww / 2, ccy - co * Ww / 2), P(ccx - si * Ww / 2, ccy + co * Ww / 2)],
+  };
+}
+/* split a blob of touching spores: distance transform, find separate peaks, grow each peak back out */
+function splitBlob(px, w, strict) {
+  let x0 = Infinity, y0 = Infinity, x1 = -1, y1 = -1;
+  for (const i of px) { const x = i % w, y = (i / w) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  const bw = x1 - x0 + 3, bh = y1 - y0 + 3, M = new Uint8Array(bw * bh), D = new Float32Array(bw * bh);
+  const loc = i => ((((i / w) | 0) - y0 + 1) * bw + (i % w - x0 + 1));
+  for (const i of px) M[loc(i)] = 1;
+  const BIG = 1e9;
+  for (let i = 0; i < M.length; i++) D[i] = M[i] ? BIG : 0;
+  for (let y = 1; y < bh - 1; y++) for (let x = 1; x < bw - 1; x++) { const i = y * bw + x; if (!M[i]) continue; D[i] = Math.min(D[i], D[i - 1] + 3, D[i - bw] + 3, D[i - bw - 1] + 4, D[i - bw + 1] + 4); }
+  for (let y = bh - 2; y > 0; y--) for (let x = bw - 2; x > 0; x--) { const i = y * bw + x; if (!M[i]) continue; D[i] = Math.min(D[i], D[i + 1] + 3, D[i + bw] + 3, D[i + bw + 1] + 4, D[i + bw - 1] + 4); }
+  let mx = 0; for (let i = 0; i < D.length; i++) if (D[i] > mx) mx = D[i];
+  for (const frac of strict ? [0.55, 0.65] : [0.5, 0.6, 0.7, 0.8]) {
+    const lab = new Int32Array(D.length); let nl = 0; const sizes = [];
+    for (let i = 0; i < D.length; i++) {
+      if (D[i] < frac * mx || lab[i]) continue;
+      nl++; let sz = 0; const st = [i]; lab[i] = nl;
+      while (st.length) { const j = st.pop(); sz++; for (const k of [j - 1, j + 1, j - bw, j + bw]) if (D[k] >= frac * mx && !lab[k]) { lab[k] = nl; st.push(k); } }
+      sizes.push(sz);
+    }
+    if (nl < 2 || sizes.filter(s => s >= 3).length < 2) continue;
+    // grow cores outward through the blob, highest distance first
+    const order = []; for (let i = 0; i < D.length; i++) if (M[i] && !lab[i]) order.push(i);
+    order.sort((a, b) => D[b] - D[a]);
+    for (let pass = 0; pass < 60; pass++) {
+      let changed = false;
+      for (const i of order) {
+        if (lab[i]) continue;
+        for (const k of [i - 1, i + 1, i - bw, i + bw]) if (lab[k]) { lab[i] = lab[k]; changed = true; break; }
+      }
+      if (!changed) break;
+    }
+    const parts = Array.from({ length: nl }, () => []);
+    for (const i of px) { const l = lab[loc(i)]; if (l) parts[l - 1].push(i); }
+    const keep = parts.filter(p => p.length >= px.length * (strict ? 0.25 : 0.08));
+    if (keep.length >= 2) return keep;
+  }
+  return null;
+}
+function detect(img) {
+  const f = Math.min(1, 1200 / Math.max(img.w, img.h));
+  if (!AD.cache || AD.cache.img !== img) {
+    const w = Math.max(1, Math.round(img.w * f)), h = Math.max(1, Math.round(img.h * f));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img.src, 0, 0, w, h);
+    const d = g.getImageData(0, 0, w, h).data, N = w * h;
+    const R = new Float32Array(N), G = new Float32Array(N), B = new Float32Array(N);
+    for (let i = 0; i < N; i++) { R[i] = d[i * 4]; G[i] = d[i * 4 + 1]; B[i] = d[i * 4 + 2]; }
+    const r = Math.max(8, Math.round(Math.max(w, h) / 10));
+    AD.cache = { img, w, h, R, G, B, r, plain: [blur(R, w, h, r, null), blur(G, w, h, r, null), blur(B, w, h, r, null)] };
+  }
+  const { w, h, R, G, B, r, plain } = AD.cache, N = w * h, mode = $('findMode').value, smooth = $('findOutline').value === 'smooth';
+  const sens = Number($('findSens').value), factor = Math.pow(2, (50 - sens) / 50);
+  let bg = plain, feat, t;
+  for (let it = 0; it < 2; it++) {
+    feat = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      const dr = R[i] - bg[0][i], dg = G[i] - bg[1][i], db = B[i] - bg[2][i];
+      const dl = 0.299 * dr + 0.587 * dg + 0.114 * db, cd = Math.hypot(dr, dg, db);
+      feat[i] = mode === 'darker' ? (dl < 2 ? cd : 0) : mode === 'lighter' ? (dl > -2 ? cd : 0) : cd;
+    }
+    feat = blur(feat, w, h, 1, null);
+    const sorted = Float32Array.from(feat).sort(), max = Math.max(1, sorted[Math.floor(N * 0.998)]);
+    t = Math.max(6, otsu(feat, max));
+    if (it === 0) {
+      const mask = new Uint8Array(N); for (let i = 0; i < N; i++) mask[i] = feat[i] < t * 0.5 ? 1 : 0;
+      bg = [blur(R, w, h, r, mask, plain[0]), blur(G, w, h, r, mask, plain[1]), blur(B, w, h, r, mask, plain[2])];
+    }
+  }
+  t *= factor;
+  let m = new Uint8Array(N); for (let i = 0; i < N; i++) m[i] = feat[i] > t ? 1 : 0;
+  m = morph(morph(m, w, h, true), w, h, false);
+  const outside = new Uint8Array(N), stack = [];
+  for (let x = 0; x < w; x++) stack.push(x, (h - 1) * w + x);
+  for (let y = 0; y < h; y++) stack.push(y * w, y * w + w - 1);
+  while (stack.length) {
+    const i = stack.pop(); if (outside[i] || m[i]) continue; outside[i] = 1;
+    const x = i % w, y = (i - x) / w;
+    if (x > 0) stack.push(i - 1); if (x < w - 1) stack.push(i + 1); if (y > 0) stack.push(i - w); if (y < h - 1) stack.push(i + w);
+  }
+  for (let i = 0; i < N; i++) if (!outside[i]) m[i] = 1;
+  m = morph(morph(m, w, h, false), w, h, true);
+  const lab = new Uint8Array(N), blobs = [], minArea = Math.max(25, N * 0.00004);
+  const goodShape = b => b.fit > 0.82 && b.fit < 1.15;
+  for (let s0 = 0; s0 < N; s0++) {
+    if (!m[s0] || lab[s0]) continue;
+    const px = []; let edge = false; stack.push(s0); lab[s0] = 1;
+    while (stack.length) {
+      const i = stack.pop(); px.push(i);
+      const x = i % w, y = (i - x) / w;
+      if (x === 0 || y === 0 || x === w - 1 || y === h - 1) edge = true;
+      if (x > 0 && m[i - 1] && !lab[i - 1]) { lab[i - 1] = 1; stack.push(i - 1); }
+      if (x < w - 1 && m[i + 1] && !lab[i + 1]) { lab[i + 1] = 1; stack.push(i + 1); }
+      if (y > 0 && m[i - w] && !lab[i - w]) { lab[i - w] = 1; stack.push(i - w); }
+      if (y < h - 1 && m[i + w] && !lab[i + w]) { lab[i + w] = 1; stack.push(i + w); }
+    }
+    if (edge || px.length < minArea) continue;
+    const b = measureBlob(px, w, f, smooth);
+    // touching spores: try to split anything with a neck (an oval blob of two round spores can still look spore-shaped)
+    if (px.length >= minArea * 2) {
+      const parts = splitBlob(px, w, goodShape(b));
+      if (parts) { parts.forEach(p => { if (p.length >= minArea) { const pb = measureBlob(p, w, f, smooth); pb.split = true; blobs.push(pb); } }); continue; }
+    }
+    blobs.push(b);
+  }
+  const good = blobs.filter(b => goodShape(b) || (b.split && b.fit > 0.7)).map(b => b.area).sort((a, b) => a - b);
+  const med = good.length ? good[good.length >> 1] : 0;
+  blobs.forEach(b => {
+    b.why = '';
+    const shapeOk = goodShape(b) || (b.split && b.fit > 0.7 && b.fit < 1.2);
+    if (!shapeOk) b.why = 'shape';
+    else if (med && (b.area < med * 0.4 || b.area > med * 2.2)) b.why = 'size';
+    else if (img.spores.some(sp => { const mx = (sp.L[0].x + sp.L[1].x) / 2, my = (sp.L[0].y + sp.L[1].y) / 2; return dist({ x: mx, y: my }, b.c) < dist(sp.L[0], sp.L[1]) / 2; })) b.why = 'dup';
+    b.sel = !b.why;
+  });
+  blobs.sort((a, b) => (a.c.y - b.c.y) || (a.c.x - b.c.x));
+  return blobs;
+}
+function runDetect() {
+  if (S.mode !== 'image' || !S.cur) { toast('Open or freeze an image first'); return; }
+  const img = S.cur; S.pending = null; cancelDrawing(); AD.done = null;
+  if (S.tool !== 'spore') setTool('spore');
+  $('btnDetect').disabled = true; $('btnDetect').textContent = 'Looking…';
+  setTimeout(() => {
+    try { img.cands = detect(img); }
+    catch (e) { toast('Detection failed: ' + e.message); img.cands = null; }
+    $('btnDetect').disabled = false;
+    adStatus(); S.dirty = true;
+  }, 20);
+}
+function addCands(img, cands) {
+  const snap = $('snapChk').checked && $('findOutline').value === 'outer';
+  let n = 0;
+  cands.filter(c => c.sel).forEach(c => {
+    // a spore separated from a touching group is cut short where it touched; for round spores keep only the
+    // uncut (longer) axis as the diameter
+    const sp = c.split && round() ? { id: uid(), n: 0, L: c.L >= c.W ? c.Lp : c.Wp, W: null, auto: true } : { id: uid(), n: 0, L: c.Lp, W: c.Wp, auto: true };
+    if (snap) snapSpore(img, sp);
+    img.spores.push(sp); n++;
+  });
+  return n;
+}
+function adStatus() {
+  const img = S.mode === 'image' ? S.cur : null;
+  const reviewing = !!(img && img.cands), done = !!(img && !reviewing && AD.done && AD.done.img === img);
+  const det = $('btnDetect');
+  det.classList.toggle('hidden', reviewing);
+  det.classList.toggle('ghost', done);
+  det.textContent = done ? 'Find again in this photo' : S.images.length > 1 ? 'Find spores in this photo' : 'Find spores';
+  $('findBox').classList.toggle('hidden', !reviewing);
+  $('findDone').classList.toggle('hidden', !done);
+  if (reviewing) {
+    const c = img.cands, sel = c.filter(b => b.sel).length, out = c.length - sel;
+    const n = k => c.filter(b => b.why === k).length;
+    const notes = [];
+    if (n('shape')) notes.push(`${n('shape')} clumped or not spore-shaped`);
+    if (n('size')) notes.push(`${n('size')} an odd size`);
+    if (n('dup')) notes.push(`${n('dup')} already measured`);
+    $('findMsg').textContent = c.length
+      ? `${sel} spore${sel === 1 ? '' : 's'} found (green outlines).` + (notes.length ? ` Left out, dashed: ${notes.join(', ')}.` : '') + ` ${COARSE ? 'Tap' : 'Click'} an outline to add or remove it.`
+      : 'No spores found. Open Detection settings below and try another "Spores against the background look" option or more sensitivity.';
+    $('findAdd').textContent = sel ? `Add ${sel} spore${sel === 1 ? '' : 's'}` : 'Add spores'; $('findAdd').disabled = !sel;
+    $('findAll').classList.toggle('hidden', !out); $('findAll').textContent = `Include the ${out} left out`;
+  }
+  if (done) {
+    const others = S.images.filter(i => i !== img && !i.spores.length);
+    const d = AD.done;
+    $('findDoneMsg').textContent = d.batch
+      ? `Added ${d.n} spores here and ${d.batch.total} from ${d.batch.imgs} other photo${d.batch.imgs === 1 ? '' : 's'}. Open each photo to check them; drag a dot to adjust or × in the list to remove.`
+      : `Added ${d.n} spore${d.n === 1 ? '' : 's'}. Drag a dot to adjust one, or remove it with × in the list.` + (others.length ? ` Your other ${others.length === 1 ? 'photo has' : others.length + ' photos have'} no spores measured yet.` : '');
+    const ob = $('findOthers');
+    ob.classList.toggle('hidden', !others.length || !!d.batch);
+    ob.textContent = `Find spores in the other ${others.length === 1 ? 'photo' : others.length + ' photos'} too`;
+  }
+}
+function adDiscard() { if (S.cur) S.cur.cands = null; AD.done = null; adStatus(); S.dirty = true; }
+function hitCand(p) {
+  for (const c of S.cur.cands) {
+    const dx = p.x - c.c.x, dy = p.y - c.c.y, co = Math.cos(c.th), si = Math.sin(c.th);
+    const u = (dx * co + dy * si) / (c.L / 2), v = (-dx * si + dy * co) / (c.W / 2);
+    if (u * u + v * v <= 1.3) return c;
+  }
+  return null;
+}
+function drawCand(c) {
+  const p = toScr(c.c), s = S.view.s;
+  ctx.save();
+  ctx.translate(p.x, p.y); ctx.rotate(c.th);
+  ctx.beginPath(); ctx.ellipse(0, 0, c.L / 2 * s + 3, c.W / 2 * s + 3, 0, 0, 7);
+  ctx.setLineDash(c.sel ? [] : [5, 4]);
+  ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.stroke();
+  ctx.lineWidth = 2; ctx.strokeStyle = c.sel ? getC('cal') : 'rgba(255,255,255,.75)'; ctx.stroke();
+  ctx.restore();
+  if (c.sel) {
+    drawLine(ctx, toScr(c.Lp[0]), toScr(c.Lp[1]), getC('len'), 1.2, 0);
+    drawLine(ctx, toScr(c.Wp[0]), toScr(c.Wp[1]), getC('wid'), 1.2, 0);
+  }
+}
+$('btnDetect').onclick = runDetect;
+$('findOthers').onclick = () => {
+  const d = AD.done; if (!d) return;
+  const others = S.images.filter(i => i !== d.img && !i.spores.length);
+  const b = $('findOthers'); b.disabled = true; b.textContent = 'Finding…';
+  setTimeout(() => {
+    let total = 0, imgs = 0;
+    for (const img of others) {
+      try { const n = addCands(img, detect(img)); if (n) imgs++; total += n; img.cands = null; } catch {}
+    }
+    AD.cache = null; b.disabled = false;
+    d.batch = { total, imgs };
+    renumber(); adStatus(); save(); S.dirty = true;
+  }, 30);
+};
+const redetect = () => { if (S.cur && S.cur.cands) runDetect(); };
+$('findMode').onchange = e => { store.set('sporemeter.admode', e.target.value); redetect(); };
+$('findOutline').onchange = e => { store.set('sporemeter.adoutline', e.target.value); redetect(); };
+$('findSens').oninput = e => { store.set('sporemeter.adsens', Number(e.target.value)); clearTimeout(AD.timer); AD.timer = setTimeout(redetect, 180); };
+$('findAll').onclick = () => { if (S.cur?.cands) { S.cur.cands.forEach(c => c.sel = true); adStatus(); S.dirty = true; } };
+$('findDiscard').onclick = adDiscard;
+$('findAdd').onclick = () => {
+  const img = S.cur; if (!img?.cands) return;
+  const n = addCands(img, img.cands);
+  img.cands = null; AD.done = { img, n }; renumber(); adStatus(); save(); S.dirty = true;
+};
+
+/* ---------- statistics ---------- */
+function sporesFrom(images) {
+  const out = [];
+  images.forEach(img => {
+    const u = umpx(img);
+    img.spores.forEach(sp => {
+      const lp = dist(sp.L[0], sp.L[1]), wp = sp.W ? dist(sp.W[0], sp.W[1]) : null;
+      const dp = wp ? (lp + wp) / 2 : lp;
+      const e = sp.err || {}, errPx = Math.max(e.L || 0, e.W || 0) || null;
+      out.push({ sp, img, u, lp, wp, L: u ? lp * u : null, W: u && wp ? wp * u : null, D: u ? dp * u : null, Q: wp ? lp / wp : null, err: u && errPx ? errPx * u : null });
+    });
+  });
+  return out;
+}
+function renumber() {
+  let n = 1; S.images.forEach(img => img.spores.forEach(sp => sp.n = n++)); S.nextSpore = n;
+  renderThumbs(); updateStats(); updateHint();
+}
+function pct(sorted, p) {
+  if (sorted.length === 1) return sorted[0];
+  const i = (sorted.length - 1) * p, lo = Math.floor(i), hi = Math.ceil(i);
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (i - lo);
+}
+function tCrit95(df) {
+  const t = [12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.160, 2.145, 2.131,
+    2.120, 2.110, 2.101, 2.093, 2.086, 2.080, 2.074, 2.069, 2.064, 2.060, 2.056, 2.052, 2.048, 2.045, 2.042];
+  return df <= 30 ? t[df - 1] : 1.96 + 2.4 / df;
+}
+function describe(vals) {
+  const s = [...vals].sort((a, b) => a - b), n = s.length, mean = s.reduce((a, b) => a + b, 0) / n;
+  const sd = n > 1 ? Math.sqrt(s.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1)) : 0;
+  const half = n > 1 ? tCrit95(n - 1) * sd / Math.sqrt(n) : NaN;
+  return { n, min: s[0], max: s[n - 1], p10: pct(s, 0.1), p90: pct(s, 0.9), mean, sd, ciLo: mean - half, ciHi: mean + half, vals: s };
+}
+const f1 = v => v.toFixed(1), f2 = v => v.toFixed(2);
+S.range = store.get('sporemeter.range', 'pct');
+$('rangeSel').value = S.range;
+$('rangeSel').onchange = e => { S.range = e.target.value; store.set('sporemeter.range', S.range); updateStats(); };
+function mid(d) {
+  if (S.range === 'sd1') return [d.mean - d.sd, d.mean + d.sd];
+  if (S.range === 'sd2') return [d.mean - 1.96 * d.sd, d.mean + 1.96 * d.sd];
+  return [d.p10, d.p90];
+}
+function rangeText(d, f) { let [a, b] = mid(d); a = Math.max(a, d.min); b = Math.min(b, d.max); return `(${f(d.min)}–\u2060)\u00a0${f(a)}–\u2060${f(b)}\u00a0(–\u2060${f(d.max)})`; }
+const ciText = (d, f) => d.n > 1 ? `${f(d.ciLo)}–${f(d.ciHi)}` : '–';
+/* Welch's t-test; p from the regularised incomplete beta function */
+function lgamma(z) {
+  const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+  if (z < 0.5) return Math.log(Math.PI / Math.abs(Math.sin(Math.PI * z))) - lgamma(1 - z);
+  z -= 1; let x = c[0]; for (let i = 1; i < 9; i++) x += c[i] / (z + i);
+  const t = z + 7.5; return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(x);
+}
+function betacf(a, b, x) {
+  const FP = 1e-300; let qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+  if (Math.abs(d) < FP) d = FP; d = 1 / d; let h = d;
+  for (let m = 1; m <= 300; m++) {
+    const m2 = 2 * m; let aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+    d = 1 + aa * d; if (Math.abs(d) < FP) d = FP; c = 1 + aa / c; if (Math.abs(c) < FP) c = FP; d = 1 / d; h *= d * c;
+    aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+    d = 1 + aa * d; if (Math.abs(d) < FP) d = FP; c = 1 + aa / c; if (Math.abs(c) < FP) c = FP; d = 1 / d;
+    const del = d * c; h *= del; if (Math.abs(del - 1) < 3e-12) break;
+  }
+  return h;
+}
+function ibeta(x, a, b) {
+  if (x <= 0) return 0; if (x >= 1) return 1;
+  const bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+  return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+}
+function welch(A, B) {
+  if (A.n < 2 || B.n < 2) return null;
+  const va = A.sd ** 2 / A.n, vb = B.sd ** 2 / B.n, se = Math.sqrt(va + vb);
+  if (!se) return null;
+  const t = (A.mean - B.mean) / se, df = (va + vb) ** 2 / (va * va / (A.n - 1) + vb * vb / (B.n - 1));
+  return { t, df, p: ibeta(df / (df + t * t), df / 2, 0.5) };
+}
+/* parse a published spore size such as "(10–) 11–14 (–16) × 7–9 µm, Q = 1.4–1.8" */
+function parseRange(txt) {
+  if (!txt || !txt.trim()) return null;
+  let t = txt.replace(/[µμu]m\b/gi, ' ').replace(/(\d),(\d)/g, '$1.$2').replace(/[–—−]/g, '-');
+  let q = null; const qm = t.match(/\bQ\s*[=:]?\s*(.+)$/i); if (qm) { q = qm[1]; t = t.slice(0, qm.index); }
+  const side = s => {
+    if (!s) return null;
+    const outer = [];
+    s.replace(/\(([^)]*)\)/g, (_, inner) => { (inner.match(/\d+(\.\d+)?/g) || []).forEach(v => outer.push(+v)); return ''; });
+    const nums = (s.replace(/\([^)]*\)/g, ' ').match(/\d+(\.\d+)?/g) || []).map(Number);
+    if (!nums.length) return null;
+    const all = nums.concat(outer);
+    return { in: [Math.min(...nums), Math.max(...nums)], out: [Math.min(...all), Math.max(...all)] };
+  };
+  const parts = t.split(/\s*[×xX*]\s*(?=[\d(])/);
+  const a = side(parts[0]); if (!a) return null;
+  return { a, b: side(parts[1]), q: side(q) };
+}
+const within = (v, r) => v >= r[0] - 1e-9 && v <= r[1] + 1e-9;
+let summaryText = '', ciLine = '';
+function ornPhrase() { return S.col.ornament === 'incl' ? ', including ornamentation' : S.col.ornament === 'excl' ? ', excluding ornamentation' : ''; }
+function updateStats() {
+  if (!S.col) return;
+  const all = sporesFrom(S.images), cal = all.filter(r => r.u), rnd = round();
+  $('count').textContent = all.length ? String(all.length) : '';
+  $('legendLines').classList.toggle('hidden', rnd);
+  // per-spore table
+  $('thead').innerHTML = rnd ? '<tr><th>#</th><th>Diam. µm</th><th>Q</th><th>±</th><th>Image</th><th></th></tr>'
+    : '<tr><th>#</th><th>L µm</th><th>W µm</th><th>Q</th><th>±</th><th>Image</th><th></th></tr>';
+  const tb = $('tbody'); tb.innerHTML = '';
+  all.forEach(r => {
+    const tr = document.createElement('tr');
+    if (S.hl === r.sp.id) tr.className = 'hl';
+    const cells = rnd ? [r.sp.n, r.u ? f2(r.D) : '–', r.Q ? f2(r.Q) : '–'] : [r.sp.n, r.u ? f2(r.L) : '–', r.u && r.W != null ? f2(r.W) : '–', r.Q ? f2(r.Q) : '–'];
+    tr.innerHTML = cells.map(c => `<td>${c}</td>`).join('') + `<td class="err">${r.err ? f2(r.err) : ''}</td><td class="small"></td><td><button class="del" title="Delete spore">×</button></td>`;
+    tr.children[cells.length + 1].textContent = r.img.name.length > 12 ? r.img.name.slice(0, 11) + '…' : r.img.name;
+    tr.onmouseenter = () => { S.hl = r.sp.id; S.dirty = true; };
+    tr.onmouseleave = () => { S.hl = null; S.dirty = true; };
+    tr.onclick = () => { if (S.cur !== r.img || S.mode !== 'image') showImage(r.img); };
+    tr.querySelector('.del').onclick = e => { e.stopPropagation(); r.img.spores = r.img.spores.filter(s => s !== r.sp); S.hl = null; renumber(); save(); S.dirty = true; };
+    tb.appendChild(tr);
+  });
+  updateOther();
+  // photos whose spores have no µm values yet: say so, with a one-click fix
+  const uncal = S.images.filter(i => i.spores.length && !umpx(i)), uw = $('uncalWarn');
+  if (uncal.length) {
+    const n = uncal.reduce((a, i) => a + i.spores.length, 0), first = uncal[0];
+    uw.innerHTML = `${n} spore${n > 1 ? 's' : ''} on ${uncal.length > 1 ? uncal.length + ' photos' : '<b></b>'} ${n > 1 ? 'have' : 'has'} no length or width yet because ${uncal.length > 1 ? 'those photos are' : 'that photo is'} not calibrated. <button class="ghost" id="btnCalThat" style="margin-top:8px">Calibrate ${uncal.length > 1 ? 'the first one' : 'that photo'}</button>`;
+    const b0 = uw.querySelector('b'); if (b0) b0.textContent = first.name;
+    uw.classList.remove('hidden');
+    $('btnCalThat').onclick = () => calibrateImage(first);
+  } else uw.classList.add('hidden');
+  const sum = $('summary'), tbl = $('statsTbl');
+  sum.classList.toggle('empty', !all.some(r => r.u));
+  summaryText = ''; ciLine = ''; $('precision').textContent = ''; $('pubFit').textContent = '';
+  if (!all.length) { sum.textContent = 'No spores measured yet.'; tbl.innerHTML = ''; drawCharts(null); return; }
+  if (!cal.length) { sum.textContent = 'These images are not calibrated yet. Calibrate to get sizes in µm. Q is shown already.'; tbl.innerHTML = ''; drawCharts(null); return; }
+  const withQ = cal.filter(r => r.Q), Q = withQ.length ? describe(withQ.map(r => r.Q)) : null;
+  const row = (name, d, f) => `<tr><td>${name}</td><td>${f(d.min)}</td><td>${f(d.mean)} ± ${f(d.sd)}</td><td>${ciText(d, f)}</td><td>${f(d.max)}</td></tr>`;
+  const head = `<thead><tr><th></th><th>min</th><th>mean ± SD</th><th title="95% confidence interval of the mean">95% CI</th><th>max</th></tr></thead><tbody>`;
+  let stats;
+  if (rnd) {
+    const D = describe(cal.map(r => r.D));
+    summaryText = `${rangeText(D, f1)} µm diam.${ornPhrase()}; mean ${f1(D.mean)} µm` + (Q ? `, Q̄ = ${f2(Q.mean)}` : '') + ` (n = ${D.n})`;
+    ciLine = `Mean diameter with 95% confidence interval: ${f1(D.mean)} (${ciText(D, f1)}) µm`;
+    tbl.innerHTML = head + row('Diameter µm', D, f2) + (Q ? row('Q', Q, f2) : '') + '</tbody>';
+    stats = { D, Q };
+  } else {
+    const cw = cal.filter(r => r.W != null), L = describe(cw.map(r => r.L)), W = describe(cw.map(r => r.W));
+    summaryText = `${rangeText(L, f1)} × ${rangeText(W, f1)} µm${ornPhrase()}; Q = ${rangeText(Q, f2)}; L̄ = ${f1(L.mean)} µm, W̄ = ${f1(W.mean)} µm, Q̄ = ${f2(Q.mean)} (n = ${L.n})`;
+    ciLine = `Means with 95% confidence intervals: L ${f1(L.mean)} (${ciText(L, f1)}) µm, W ${f1(W.mean)} (${ciText(W, f1)}) µm, Q ${f2(Q.mean)} (${ciText(Q, f2)})`;
+    tbl.innerHTML = head + row('Length µm', L, f2) + row('Width µm', W, f2) + row('Q', Q, f2) + '</tbody>';
+    stats = { L, W, Q };
+  }
+  const skipped = all.length - cal.length;
+  sum.textContent = summaryText + (skipped ? `. ${skipped} spore${skipped > 1 ? 's' : ''} on uncalibrated images left out.` : '');
+  // precision note
+  const errs = cal.filter(r => r.err).map(r => r.err).sort((a, b) => a - b);
+  const maxU = Math.max(...cal.map(r => r.u));
+  let note = errs.length ? `Typical edge uncertainty ±${f2(errs[errs.length >> 1])} µm (shown per spore as ±). ` : '';
+  note += maxU > 0.2 ? `At ${f2(maxU)} µm per pixel, each measurement can be off by about that much; a higher magnification would help. ` : '';
+  note += 'Light microscopes cannot resolve detail finer than about 0.2 µm, so differences that small mean little.';
+  $('precision').textContent = note;
+  // published description
+  const pub = parseRange(S.col.published);
+  if (S.col.published.trim() && !pub) $('pubFit').textContent = 'Could not read that. Try a form like (10–) 11–14 (–16) × 7–9 µm.';
+  else if (pub) {
+    const inner = r => rnd ? within(r.D, pub.a.in) : within(r.L, pub.a.in) && (!pub.b || within(r.W, pub.b.in));
+    const outer = r => rnd ? within(r.D, pub.a.out) : within(r.L, pub.a.out) && (!pub.b || within(r.W, pub.b.out));
+    const set = rnd ? cal : cal.filter(r => r.W != null);
+    const pi = Math.round(set.filter(inner).length / set.length * 100), po = Math.round(set.filter(outer).length / set.length * 100);
+    let txt = `${pi}% of your spores fall inside the main range and ${po}% inside the full range including the extremes in brackets.`;
+    if (!rnd && pub.q && Q) txt += ` ${Math.round(withQ.filter(r => within(r.Q, pub.q.out)).length / withQ.length * 100)}% have Q inside ${f2(pub.q.out[0])}–${f2(pub.q.out[1])}.`;
+    const m = rnd ? stats.D.mean : stats.L.mean;
+    if (!within(m, pub.a.out)) txt += ' Your mean is outside the published range, so these spores probably do not match this description.';
+    $('pubFit').textContent = txt;
+  }
+  drawCharts({ cal, stats, pub });
+}
+
+/* ---------- other measurements ---------- */
+function updateOther() {
+  const rows = [];
+  S.images.forEach(img => {
+    const u = umpx(img);
+    img.lines.forEach((l, i) => rows.push(`<tr data-img="${img.id}"><td>${esc(l.name || 'Line ' + (i + 1))}</td><td>${fmtLen(polyLen(l.pts), u)}</td><td class="small">${esc(short(img.name))}</td><td><button class="del" data-del-line="${l.id}" title="Delete">×</button></td></tr>`));
+    if (img.counts.length) rows.push(`<tr data-img="${img.id}"><td>Counted</td><td>${img.counts.length}</td><td class="small">${esc(short(img.name))}</td><td></td></tr>`);
+  });
+  $('otherEmpty').classList.toggle('hidden', rows.length > 0);
+  const t = $('otherTbl'); t.innerHTML = rows.length ? `<thead><tr><th></th><th>Length / count</th><th>Image</th><th></th></tr></thead><tbody>${rows.join('')}</tbody>` : '';
+  t.querySelectorAll('tr[data-img]').forEach(tr => tr.onclick = () => { const img = S.images.find(i => String(i.id) === tr.dataset.img); if (img && img !== S.cur) showImage(img); });
+  t.querySelectorAll('[data-del-line]').forEach(b => b.onclick = e => {
+    e.stopPropagation(); S.images.forEach(img => img.lines = img.lines.filter(l => String(l.id) !== b.dataset.delLine)); updateStats(); save(); S.dirty = true;
+  });
+}
+const short = s => s.length > 12 ? s.slice(0, 11) + '…' : s;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* ---------- charts ---------- */
+function renderCmpSel() {
+  const sel = $('cmpSel'), cur = sel.value; sel.innerHTML = '<option value="">None</option>';
+  S.cols.filter(c => !S.col || c.id !== S.col.id).forEach(c => {
+    const o = document.createElement('option'); o.value = c.id; o.textContent = colLabel(c); sel.appendChild(o);
+  });
+  sel.value = [...sel.options].some(o => o.value === cur) ? cur : '';
+}
+$('cmpSel').onchange = () => updateStats();
+function niceTicks(lo, hi, n = 5) {
+  const span = hi - lo || 1, raw = span / n, mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw);
+  const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(6));
+  return out;
+}
+const hashJ = (i) => { const x = Math.sin(i * 12.9898) * 43758.5453; return x - Math.floor(x); };
+function drawCharts(data) {
+  const box = $('charts'), cmpBox = $('cmpTbl'); box.innerHTML = ''; cmpBox.innerHTML = '';
+  if (!data) { box.innerHTML = '<p class="small">Charts appear once calibrated spores are measured.</p>'; return; }
+  const rnd = round(), series = [{ name: S.col.name || 'This collection', color: 'var(--s1)', pts: data.cal.map(r => ({ L: r.L, W: r.W, D: r.D, Q: r.Q, n: r.sp.n, id: r.sp.id })) }];
+  const other = S.cols.find(c => String(c.id) === $('cmpSel').value);
+  if (other) {
+    const os = sporesFrom(other.images).filter(r => r.u);
+    if (os.length) series.push({ name: other.name || 'Other collection', color: 'var(--s2)', pts: os.map(r => ({ L: r.L, W: r.W, D: r.D, Q: r.Q, n: r.sp.n })) });
+  }
+  const legend = series.length > 1 ? `<div class="legend">${series.map(s => `<span><i class="dot" style="background:${s.color}"></i>${esc(s.name)}</span>`).join('')}</div>` : '';
+  let html = legend;
+  if (!rnd) html += scatter(series.map(s => ({ ...s, pts: s.pts.filter(p => p.W != null) })), data.pub);
+  html += strip(series, rnd ? 'D' : 'Q', rnd ? 'Diameter µm' : 'Q (length ÷ width)', rnd && data.pub ? data.pub.a : (!rnd && data.pub && data.pub.q ? data.pub.q : null));
+  box.innerHTML = html;
+  box.querySelectorAll('circle[data-tip]').forEach(c => {
+    c.addEventListener('mouseenter', e => showTip(e, c.dataset.tip));
+    c.addEventListener('mousemove', e => moveTip(e));
+    c.addEventListener('mouseleave', hideTip);
+    if (c.dataset.id) c.addEventListener('click', () => {
+      const id = Number(c.dataset.id), img = S.images.find(i => i.spores.some(s => s.id === id));
+      if (img) { if (img !== S.cur) showImage(img); S.hl = id; S.dirty = true; }
+    });
+  });
+  if (series.length > 1) {
+    const A = series[0].pts, B = series[1].pts, keys = rnd ? [['D', 'Diameter µm']] : [['L', 'Length µm'], ['W', 'Width µm']];
+    keys.push(['Q', 'Q']);
+    const rows = keys.map(([k, name]) => {
+      const a = A.map(p => p[k]).filter(v => v != null), b = B.map(p => p[k]).filter(v => v != null);
+      if (a.length < 2 || b.length < 2) return '';
+      const da = describe(a), db = describe(b), w = welch(da, db);
+      const ptxt = !w ? '–' : w.p < 0.001 ? '< 0.001' : w.p.toFixed(3);
+      return `<tr><td>${name}</td><td>${f2(da.mean)}</td><td>${f2(db.mean)}</td><td>${(da.mean - db.mean >= 0 ? '+' : '') + f2(da.mean - db.mean)}</td><td>${ptxt}</td></tr>`;
+    }).join('');
+    cmpBox.innerHTML = `<table class="stats" style="margin-top:10px"><thead><tr><th></th><th>this</th><th>other</th><th>diff.</th><th title="Welch's t-test">p</th></tr></thead><tbody>${rows}</tbody></table>
+      <p class="small">p below 0.05 means the difference between the two collections is unlikely to be chance (Welch's t-test on the means).</p>`;
+  }
+}
+function scatter(series, pub) {
+  const W = 330, H = 250, ml = 40, mr = 10, mt = 10, mb = 34;
+  const xs = [], ys = [];
+  series.forEach(s => s.pts.forEach(p => { xs.push(p.L); ys.push(p.W); }));
+  if (pub && pub.b) { xs.push(...pub.a.out); ys.push(...pub.b.out); }
+  if (!xs.length) return '';
+  let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const px = (x1 - x0) * 0.08 || 1, py = (y1 - y0) * 0.08 || 1; x0 -= px; x1 += px; y0 -= py; y1 += py;
+  const X = v => ml + (v - x0) / (x1 - x0) * (W - ml - mr), Y = v => H - mb - (v - y0) / (y1 - y0) * (H - mt - mb);
+  let g = '';
+  niceTicks(x0, x1).forEach(t => { g += `<line x1="${X(t)}" x2="${X(t)}" y1="${mt}" y2="${H - mb}" stroke="#ececea"/><text x="${X(t)}" y="${H - mb + 14}" text-anchor="middle">${t}</text>`; });
+  niceTicks(y0, y1).forEach(t => { g += `<line x1="${ml}" x2="${W - mr}" y1="${Y(t)}" y2="${Y(t)}" stroke="#ececea"/><text x="${ml - 6}" y="${Y(t) + 4}" text-anchor="end">${t}</text>`; });
+  if (pub && pub.b) {
+    g += `<rect x="${X(pub.a.out[0])}" y="${Y(pub.b.out[1])}" width="${X(pub.a.out[1]) - X(pub.a.out[0])}" height="${Y(pub.b.out[0]) - Y(pub.b.out[1])}" fill="none" stroke="#9a9a96" stroke-dasharray="2 3"/>`;
+    g += `<rect x="${X(pub.a.in[0])}" y="${Y(pub.b.in[1])}" width="${X(pub.a.in[1]) - X(pub.a.in[0])}" height="${Y(pub.b.in[0]) - Y(pub.b.in[1])}" fill="rgba(0,0,0,.04)" stroke="#6d6d6a" stroke-dasharray="5 3"/>`;
+    g += `<text x="${X(pub.a.in[1]) - 4}" y="${Y(pub.b.in[1]) + 12}" text-anchor="end">published</text>`;
+  }
+  series.slice().reverse().forEach(s => s.pts.forEach(p => {
+    g += `<circle cx="${X(p.L)}" cy="${Y(p.W)}" r="4" fill="${s.color}" stroke="#fff" stroke-width="1.5" style="cursor:pointer" data-tip="${esc(`${s.name}: #${p.n}, ${f2(p.L)} × ${f2(p.W)} µm, Q ${f2(p.Q)}`)}"${p.id ? ` data-id="${p.id}"` : ''}/>`;
+  }));
+  g += `<line x1="${ml}" x2="${W - mr}" y1="${H - mb}" y2="${H - mb}" stroke="#bdbdb8"/><line x1="${ml}" x2="${ml}" y1="${mt}" y2="${H - mb}" stroke="#bdbdb8"/>`;
+  g += `<text x="${(ml + W - mr) / 2}" y="${H - 4}" text-anchor="middle">Length µm</text><text transform="translate(11 ${(mt + H - mb) / 2}) rotate(-90)" text-anchor="middle">Width µm</text>`;
+  return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Spore length against width">${g}</svg></div>`;
+}
+function strip(series, key, label, pubRange) {
+  const W = 330, rowH = 30, ml = 12, mr = 12, mt = 8, mb = 30, H = mt + series.length * rowH + mb;
+  const vals = []; series.forEach(s => s.pts.forEach(p => p[key] != null && vals.push(p[key])));
+  if (pubRange) vals.push(...pubRange.out);
+  if (!vals.length) return '';
+  let x0 = Math.min(...vals), x1 = Math.max(...vals); const pad = (x1 - x0) * 0.08 || 0.1; x0 -= pad; x1 += pad;
+  const X = v => ml + (v - x0) / (x1 - x0) * (W - ml - mr);
+  let g = '';
+  niceTicks(x0, x1).forEach(t => { g += `<line x1="${X(t)}" x2="${X(t)}" y1="${mt}" y2="${H - mb}" stroke="#ececea"/><text x="${X(t)}" y="${H - mb + 14}" text-anchor="middle">${t}</text>`; });
+  if (pubRange) {
+    g += `<rect x="${X(pubRange.out[0])}" y="${mt}" width="${X(pubRange.out[1]) - X(pubRange.out[0])}" height="${H - mb - mt}" fill="none" stroke="#9a9a96" stroke-dasharray="2 3"/>`;
+    g += `<rect x="${X(pubRange.in[0])}" y="${mt}" width="${X(pubRange.in[1]) - X(pubRange.in[0])}" height="${H - mb - mt}" fill="rgba(0,0,0,.04)" stroke="#6d6d6a" stroke-dasharray="5 3"/>`;
+  }
+  series.forEach((s, si) => {
+    const cy = mt + si * rowH + rowH / 2;
+    s.pts.forEach((p, i) => {
+      if (p[key] == null) return;
+      g += `<circle cx="${X(p[key])}" cy="${cy + (hashJ(i + si * 1000) - 0.5) * (rowH - 12)}" r="4" fill="${s.color}" stroke="#fff" stroke-width="1.5" style="cursor:pointer" data-tip="${esc(`${s.name}: #${p.n}, ${key === 'Q' ? 'Q ' + f2(p[key]) : f2(p[key]) + ' µm'}`)}"${p.id ? ` data-id="${p.id}"` : ''}/>`;
+    });
+  });
+  g += `<line x1="${ml}" x2="${W - mr}" y1="${H - mb}" y2="${H - mb}" stroke="#bdbdb8"/><text x="${(ml + W - mr) / 2}" y="${H - 4}" text-anchor="middle">${label}</text>`;
+  return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${label} of each spore">${g}</svg></div>`;
+}
+const tip = $('tip');
+function showTip(e, t) { tip.textContent = t; tip.style.display = 'block'; moveTip(e); }
+function moveTip(e) { tip.style.left = Math.min(window.innerWidth - tip.offsetWidth - 8, e.clientX + 12) + 'px'; tip.style.top = (e.clientY - 34) + 'px'; }
+function hideTip() { tip.style.display = 'none'; }
+
+/* ---------- export ---------- */
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+const slug = s => (s || 'spores').replace(/[^\w\-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'spores';
+$('btnCopy').onclick = async () => {
+  if (!summaryText) { toast('Nothing to copy yet'); return; }
+  const sp = S.col.name.trim(), txt = (sp ? sp + ': ' : 'Spores ') + summaryText + '\n' + ciLine;
+  try { await navigator.clipboard.writeText(txt.replace(/\u2060/g, '')); toast('Summary copied'); } catch { toast('Copy failed; select the text instead'); }
+};
+$('btnCsv').onclick = () => {
+  const all = sporesFrom(S.images); const anyOther = S.images.some(i => i.lines.length || i.counts.length);
+  if (!all.length && !anyOther) { toast('Nothing measured yet'); return; }
+  const sp = S.col.name.trim(), q = v => /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+  const rows = [['collection', 'spore', 'image', 'objective', 'um_per_px', 'length_um', 'width_um', 'diameter_um', 'Q', 'uncertainty_um', 'auto', 'length_px', 'width_px', 'L_x1', 'L_y1', 'L_x2', 'L_y2', 'W_x1', 'W_y1', 'W_x2', 'W_y2']];
+  all.forEach(r => rows.push([sp, r.sp.n, r.img.name, prof(r.img.profileId)?.name || '', r.u ? r.u.toPrecision(6) : '',
+    r.L != null ? r.L.toFixed(3) : '', r.W != null ? r.W.toFixed(3) : '', r.D != null ? r.D.toFixed(3) : '', r.Q ? r.Q.toFixed(3) : '', r.err ? r.err.toFixed(3) : '', r.sp.auto ? 'yes' : 'no',
+    r.lp.toFixed(2), r.wp != null ? r.wp.toFixed(2) : '',
+    ...[...r.sp.L, ...(r.sp.W || [{ x: NaN, y: NaN }, { x: NaN, y: NaN }])].flatMap(p => isNaN(p.x) ? ['', ''] : [p.x.toFixed(2), p.y.toFixed(2)])]));
+  if (anyOther) {
+    rows.push([], ['collection', 'measurement', 'image', 'length_um', 'length_px', 'count']);
+    S.images.forEach(img => {
+      const u = umpx(img);
+      img.lines.forEach((l, i) => { const px = polyLen(l.pts); rows.push([sp, l.name || 'Line ' + (i + 1), img.name, u ? (px * u).toFixed(3) : '', px.toFixed(2), '']); });
+      if (img.counts.length) rows.push([sp, 'Counted', img.name, '', '', img.counts.length]);
+    });
+  }
+  download(new Blob([rows.map(r => r.map(v => q(String(v))).join(',')).join('\n') + '\n'], { type: 'text/csv' }), slug(sp) + '.csv');
+};
+$('btnPng').onclick = () => {
+  const img = S.cur; if (S.mode !== 'image' || !img) { toast('Open an image first'); return; }
+  const c = document.createElement('canvas'); c.width = img.w; c.height = img.h;
+  const g = c.getContext('2d'); g.drawImage(img.src, 0, 0);
+  const k = Math.max(1, img.w / 1000);
+  drawAnnotations(g, img, p => p, k, false);
+  const u = umpx(img); if (u) drawScaleBar(g, u, 1, 16 * k, img.h - 16 * k, 16 * k);
+  c.toBlob(b => download(b, `${slug(S.col.name.trim())}-${slug(img.name.replace(/\.\w+$/, ''))}.png`), 'image/png');
+};
+
+/* ---------- toast ---------- */
+let toastT;
+function toast(msg) {
+  let t = $('toast');
+  if (!t) { t = document.createElement('div'); t.id = 'toast'; Object.assign(t.style, { position: 'fixed', left: '50%', bottom: '24px', transform: 'translateX(-50%)', background: '#151515', color: '#fff', padding: '9px 14px', borderRadius: '8px', fontSize: '14px', zIndex: 9, maxWidth: '90vw', boxShadow: '0 4px 20px rgba(0,0,0,.25)', transition: 'opacity .3s' }); document.body.appendChild(t); }
+  t.textContent = msg; t.style.opacity = '1'; clearTimeout(toastT); toastT = setTimeout(() => t.style.opacity = '0', 3800);
+}
+function updateAll() { renumber(); syncProfileUI(); adStatus(); S.dirty = true; }
+
+/* ---------- popovers and tabs ---------- */
+function togglePop(id, force) { const el = $(id), show = force != null ? force : el.classList.contains('hidden'); document.querySelectorAll('.pop').forEach(p => p.classList.add('hidden')); el.classList.toggle('hidden', !show); }
+$('calPill').onclick = e => { e.stopPropagation(); togglePop('calPop'); };
+$('btnHelp').onclick = e => { e.stopPropagation(); togglePop('helpPop'); };
+document.addEventListener('pointerdown', e => { if (!e.target.closest('.pop') && !e.target.closest('#calPill') && !e.target.closest('#btnHelp')) document.querySelectorAll('.pop').forEach(p => p.classList.add('hidden')); });
+function setTab(t) {
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  ['measure', 'results', 'compare'].forEach(k => $('tab-' + k).classList.toggle('hidden', k !== t));
+  store.set('sporemeter.tab', t);
+}
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+setTab(store.get('sporemeter.tab', 'measure'));
+
+/* ---------- how to use ---------- */
+const ART = {
+  photos: `<svg viewBox="0 0 260 160"><rect x="30" y="30" width="90" height="68" rx="6" fill="#3a3a38"/><rect x="60" y="48" width="90" height="68" rx="6" fill="#55554f"/><rect x="90" y="66" width="90" height="68" rx="6" fill="#d8d3c4"/><ellipse cx="125" cy="100" rx="14" ry="22" transform="rotate(-30 125 100)" fill="#b8863b"/><ellipse cx="155" cy="96" rx="12" ry="19" transform="rotate(20 155 96)" fill="#b8863b"/><circle cx="215" cy="60" r="18" fill="none" stroke="#fff" stroke-width="3"/><circle cx="215" cy="60" r="6" fill="#fff"/><text x="215" y="100" fill="#cfcfcf" font-size="12" text-anchor="middle" font-family="-apple-system,Helvetica,Arial">camera</text></svg>`,
+  calibrate: `<svg viewBox="0 0 260 160"><rect x="20" y="20" width="220" height="120" rx="8" fill="#d8d3c4"/><ellipse cx="90" cy="65" rx="16" ry="26" transform="rotate(-30 90 65)" fill="#b8863b"/><ellipse cx="170" cy="60" rx="14" ry="23" transform="rotate(25 170 60)" fill="#b8863b"/><rect x="40" y="112" width="100" height="5" fill="#d22"/><text x="90" y="106" fill="#d22" font-size="12" text-anchor="middle" font-family="-apple-system,Helvetica,Arial">20 µm</text><line x1="40" y1="114.5" x2="140" y2="114.5" stroke="#8cff5a" stroke-width="2.5"/><rect x="150" y="96" width="80" height="30" rx="6" fill="#fff"/><text x="190" y="115" fill="#151515" font-size="11" text-anchor="middle" font-family="-apple-system,Helvetica,Arial">Calibrate to 20</text></svg>`,
+  measure: `<svg viewBox="0 0 260 160"><rect x="20" y="20" width="220" height="120" rx="8" fill="#d8d3c4"/><ellipse cx="130" cy="80" rx="30" ry="50" transform="rotate(-35 130 80)" fill="#b8863b"/><ellipse cx="130" cy="80" rx="35" ry="55" transform="rotate(-35 130 80)" fill="none" stroke="#8cff5a" stroke-width="2"/><line x1="101" y1="121" x2="159" y2="39" stroke="#22d3ff" stroke-width="3" stroke-linecap="round"/><line x1="106" y1="63" x2="154" y2="97" stroke="#ff4fd8" stroke-width="3" stroke-linecap="round"/><circle cx="56" cy="50" r="17" fill="#6a4a64"/><line x1="39" y1="50" x2="73" y2="50" stroke="#22d3ff" stroke-width="3" stroke-linecap="round"/></svg>`,
+  results: `<svg viewBox="0 0 260 160"><rect x="30" y="26" width="200" height="108" rx="10" fill="#fff"/><rect x="46" y="44" width="150" height="9" rx="4" fill="#151515"/><rect x="46" y="60" width="120" height="9" rx="4" fill="#151515"/><rect x="46" y="84" width="168" height="6" rx="3" fill="#d3d3ce"/><rect x="46" y="96" width="140" height="6" rx="3" fill="#d3d3ce"/><rect x="46" y="112" width="60" height="14" rx="5" fill="#151515"/><rect x="112" y="112" width="40" height="14" rx="5" fill="none" stroke="#d3d3ce"/></svg>`,
+  compare: `<svg viewBox="0 0 260 160"><rect x="30" y="20" width="200" height="120" rx="10" fill="#fff"/><rect x="80" y="45" width="90" height="55" fill="rgba(0,0,0,.05)" stroke="#6d6d6a" stroke-dasharray="5 3"/><g fill="#2a78d6" stroke="#fff" stroke-width="1.5"><circle cx="100" cy="70" r="5"/><circle cx="118" cy="62" r="5"/><circle cx="130" cy="80" r="5"/><circle cx="112" cy="88" r="5"/><circle cx="145" cy="68" r="5"/><circle cx="160" cy="92" r="5"/></g><g fill="#eb6834" stroke="#fff" stroke-width="1.5"><circle cx="185" cy="110" r="5"/><circle cx="200" cy="100" r="5"/><circle cx="178" cy="120" r="5"/></g><line x1="50" y1="125" x2="215" y2="125" stroke="#bdbdb8"/><line x1="50" y1="30" x2="50" y2="125" stroke="#bdbdb8"/></svg>`,
+};
+const TOUR = [
+  ['photos', 'Add your photos', COARSE ? 'Tap <b>Add photos</b> to pick photos or take one through the eyepiece. To work at the microscope, start the <b>Live camera</b>. Pinch to zoom, drag with two fingers to move around.' : 'Click <b>Add photos</b>, drop photos on the viewer, or paste one. To work at the microscope, start the <b>Live camera</b>. If your camera only shows up in its own app, use <b>Capture a window</b> and pick that app.'],
+  ['calibrate', 'Calibrate', 'If a photo has a printed scale bar, Spore Meter finds it and reads the number, so you just confirm. Otherwise photograph a stage micrometer once per objective and drag along a known distance.'],
+  ['measure', 'Measure', '<b>Find spores</b> outlines every spore; click an outline to include or leave it out, then add them. With several photos, it offers to do the rest too. Or measure by hand: drag along the length, then across the width. For slime moulds, switch to <b>Round</b> at the top and drag once across.'],
+  ['results', 'Read the results', 'The <b>Results</b> tab has the spore formula ready to paste, with means, Q and 95% confidence intervals. Export a CSV, or a photo with every measurement drawn on.'],
+  ['compare', 'Compare', 'Paste a size from a key to see how well your spores fit it, or compare two collections on a chart with a significance test. Everything is saved in this browser as you go.'],
+];
+let tourI = 0;
+function showTour(i) {
+  tourI = i; const [art, title, text] = TOUR[i];
+  $('tourArt').innerHTML = ART[art]; $('tourTitle').textContent = title; $('tourText').innerHTML = text;
+  $('tourDots').innerHTML = TOUR.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('');
+  $('tourBack').classList.toggle('hidden', i === 0);
+  $('tourNext').textContent = i === TOUR.length - 1 ? 'Start measuring' : 'Next';
+  $('tourSkip').classList.toggle('hidden', i === TOUR.length - 1);
+  $('tour').classList.remove('hidden'); $('tourNext').focus();
+}
+function endTour() { $('tour').classList.add('hidden'); store.set('sporemeter.tourDone', true); }
+$('tourNext').onclick = () => tourI < TOUR.length - 1 ? showTour(tourI + 1) : endTour();
+$('tourBack').onclick = () => showTour(Math.max(0, tourI - 1));
+$('tourSkip').onclick = endTour;
+$('btnTour').onclick = () => { togglePop('helpPop', false); showTour(0); };
+$('tour').addEventListener('keydown', e => { if (e.key === 'Escape') endTour(); else if (e.key === 'ArrowRight') $('tourNext').click(); else if (e.key === 'ArrowLeft' && tourI) showTour(tourI - 1); e.stopPropagation(); });
+if (!store.get('sporemeter.tourDone', false)) showTour(0);
+
+/* ---------- boot ---------- */
+if (!navigator.mediaDevices?.getUserMedia) $('btnCam').classList.add('hidden');
+if (!navigator.mediaDevices?.getDisplayMedia) $('btnWin').classList.add('hidden');
+new ResizeObserver(() => document.documentElement.style.setProperty('--hdr', document.querySelector('header').offsetHeight + 'px')).observe(document.querySelector('header'));
+new ResizeObserver(() => resize()).observe(cv);
+resize(); loop();
+(async () => {
+  try { DB.db = await idbOpen(); } catch { DB.db = null; }
+  S.cols = await idbAll();
+  const last = store.get('sporemeter.lastcol', null);
+  const rec = S.cols.find(c => c.id === last) || [...S.cols].sort((a, b) => (b.updated || 0) - (a.updated || 0))[0];
+  if (rec) await openCol(rec); else await newCol();
+  if (!DB.db) $('saveState').textContent = 'Not saved: storage is blocked';
+})();
+// scope = this page's own path, so it also covers the address without a trailing slash (the host must send Service-Worker-Allowed for that)
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js', { scope: location.pathname.replace(/index\.html$/, '') }).catch(() => navigator.serviceWorker.register('sw.js').catch(() => {}));
+window.__S = S;
+})();
+</script>
+</body>
+</html>
