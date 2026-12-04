@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <base href="/lab/house-of-the-heads-webcam/">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>House with the Heads</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+  </script>
+</head>
+<body>
+  <video id="webcam" playsinline muted></video>
+  <div id="stage"></div>
+
+  <p id="status" role="status"></p>
+
+  <main id="sections"></main>
+
+  <nav id="picker" aria-label="Choose a head"></nav>
+
+  <div id="opts">
+    <label>Layout <select id="sel-layout"><option value="pick">Pick</option><option value="sections">Sectioned</option></select></label>
+    <label>Material <select id="sel-mat"><option value="porcelain">Porcelain</option><option value="stone">Stone</option></select></label>
+    <label id="lab-sv" hidden>Stone look <select id="sel-sv"><option value="1">1 Façade photo</option><option value="2">2 Painted</option><option value="3">3 Weathered</option><option value="4">4 Bare stone</option></select></label>
+  </div>
+
+  <div id="tune" hidden>
+    <label>Size <input type="range" id="sl-size" min="0.8" max="1.4" step="0.01"><output id="o-size"></output></label>
+    <label>Depth <input type="range" id="sl-depth" min="0.4" max="1.6" step="0.01"><output id="o-depth"></output></label>
+    <label>Relight <input type="range" id="sl-relight" min="0" max="1" step="0.01"><output id="o-relight"></output></label>
+    <label>Glaze <input type="range" id="sl-glaze" min="0" max="1" step="0.01"><output id="o-glaze"></output></label>
+    <label>Stability <input type="range" id="sl-stab" min="0" max="1" step="0.05"><output id="o-stab"></output></label>
+    <label>Expression <input type="range" id="sl-expr" min="0" max="1.5" step="0.05"><output id="o-expr"></output></label>
+    <p id="stats"></p>
+  </div>
+
+  <div id="intro">
+    <div class="card">
+      <h1>House with the Heads</h1>
+      <p>Wear one of the heads from the façade. The camera picture stays on your device.</p>
+      <p id="intro-msg"></p>
+      <button id="btn-start">Start camera</button>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
