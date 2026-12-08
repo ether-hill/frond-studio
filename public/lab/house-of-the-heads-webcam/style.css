@@ -64,5 +64,18 @@ body.running #intro{display:none}
 #btn-start:disabled{opacity:.5;cursor:default}
 #btn-start:focus-visible{outline:3px solid #111;outline-offset:3px}
 
+/* performances: record, play, save, load, export */
+#perf{position:fixed;z-index:3;top:max(12px,env(safe-area-inset-top));left:12px;display:none;gap:6px;flex-wrap:wrap;align-items:center;max-width:calc(50vw - 20px)}
+body.running #perf{display:flex}
+body.running.sections #perf{display:none}
+#perf button,#perf .pf-load{appearance:none;border:0;background:#fff;color:#111;font:inherit;font-size:16px;line-height:1.2;border-radius:999px;padding:8px 14px;cursor:pointer}
+#perf button:disabled{opacity:.45;cursor:default}
+#perf button:focus-visible,#perf .pf-load:focus-within{outline:3px solid #111;outline-offset:2px}
+#perf .pf-load input{position:absolute;width:1px;height:1px;opacity:0}
+#pf-info{background:#fff;border-radius:999px;padding:8px 12px;font-size:16px}
+#pf-info:empty{display:none}
+@media (max-width:860px){#perf{top:auto;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 108px);left:8px;right:8px;max-width:none;justify-content:center}}
+.card a{color:#111}
+
 /* site copy: one stone look only */
 #opts #lab-sv{display:none!important}
