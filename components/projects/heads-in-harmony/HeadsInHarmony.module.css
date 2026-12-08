@@ -28,8 +28,7 @@
   gap: 24px 48px;
   margin-bottom: clamp(28px, 4vh, 48px);
 }
-.kicker,
-.kickerSm {
+.kicker {
   font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 500;
@@ -46,17 +45,10 @@
   line-height: 0.92;
   letter-spacing: -0.038em;
 }
-.pageIntro {
-  max-width: 54ch;
-  margin: 0;
-  font-size: var(--text-body);
-  line-height: 1.55;
-  color: var(--fg-dim);
-}
 
 /* ---- stage ---- */
 .stage {
-  --d: clamp(118px, 11.2vw, 196px);
+  --d: clamp(104px, 10.4vw, 186px);
   position: relative;
   overflow: hidden;
   border-radius: 16px;
@@ -69,12 +61,12 @@
   isolation: isolate;
 }
 .snow {
-  position: absolute;
+  position: fixed;
   inset: 0;
-  width: 100%;
-  height: 100%;
+  width: 100vw;
+  height: 100vh;
   pointer-events: none;
-  z-index: 3;
+  z-index: 50;
 }
 
 .row {
@@ -82,7 +74,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: calc(var(--d) * 0.1);
+  gap: 0;
 }
 .cluster {
   position: relative;
@@ -105,6 +97,10 @@
   position: relative;
   z-index: 1;
   flex: none;
+}
+/* v1: the heads tuck in close to the wreath (its photo has an empty margin). */
+.row > .panelWrap {
+  margin-inline: calc(var(--d) * -0.16);
 }
 .rays {
   position: absolute;
@@ -132,102 +128,295 @@
 }
 
 .panel {
+  /* No card: the wreath stands on the stage, horns rising behind it. */
+  --w: calc(var(--d) * 2.3);
   position: relative;
-  width: calc(var(--d) * 1.38);
-  height: calc(var(--d) * 2.7);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 40%),
-    var(--panel);
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.5) inset,
-    0 18px 40px -24px rgba(60, 42, 20, 0.45);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.sprigs {
-  position: absolute;
-  top: 6%;
-  left: 6%;
-  width: 88%;
-  stroke: #8ea3bb;
-  stroke-width: 0.9;
-  fill: #8ea3bb;
-  opacity: 0.8;
+  width: var(--w);
+  padding: calc(var(--w) * 0.36) 0 calc(var(--w) * 0.02);
 }
 .oval {
   position: relative;
-  width: 86%;
-  aspect-ratio: 200 / 272;
-  margin-top: 18%;
+  width: 100%;
+  aspect-ratio: 1;
+  /* the bow is small now: pull up what sits below into the clear margin */
+  margin-bottom: calc(var(--w) * -0.08);
 }
-.ovalDots {
+.wreathImg {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  z-index: 1;
+  pointer-events: none;
+  user-select: none;
+  filter: saturate(calc(0.75 + var(--harm, 0) * 0.3)) drop-shadow(0 calc(var(--w) * 0.02) calc(var(--w) * 0.03) rgba(60, 40, 15, 0.28));
+  transition: filter 0.6s;
+}
+
+/* The celestial orb: an engraved all-seeing eye rising behind the horns' cloud.
+   It blinks every few seconds (two aligned frames), and glows and turns faintly
+   while the horns sound. */
+.celestial {
+  position: absolute;
+  left: 50%;
+  width: 56%;
+  top: -44%;
+  translate: -50% 0;
+  z-index: 0;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0.9;
+  transform-origin: 50% 50%;
+  transition: filter 0.6s, opacity 0.6s;
+}
+.celestial img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.orbClosed {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  animation: hhBlinkShut 5.2s infinite;
+}
+.orbOpen {
+  animation: hhBlinkOpen 5.2s infinite;
+}
+@keyframes hhBlinkShut {
+  0%, 93%, 98.5%, 100% { opacity: 0; }
+  94%, 97.5% { opacity: 1; }
+}
+@keyframes hhBlinkOpen {
+  0%, 93%, 98.5%, 100% { opacity: 1; }
+  94%, 97.5% { opacity: 0; }
+}
+.celestial[data-on] {
+  opacity: 1;
+  filter: sepia(0.3) drop-shadow(0 0 12px rgba(246, 210, 120, 0.7));
+  animation: hhCelestial 6s ease-in-out infinite alternate;
+}
+@keyframes hhCelestial {
+  from {
+    rotate: -3deg;
+  }
+  to {
+    rotate: 3deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .celestial[data-on],
+  .orbOpen,
+  .orbClosed {
+    animation: none;
+  }
+}
+/* The heavenly horns: an engraving of herald trumpets rising from a cloud behind the wreath. */
+.horns {
+  position: absolute;
+  left: 4%;
+  width: 92%;
+  top: -31%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  z-index: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+.horns img {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+  transform-origin: 50% 85%;
+  transition: filter 0.5s, scale 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.horns:hover img,
+.horns:focus-visible img {
+  filter: drop-shadow(0 0 6px rgba(246, 214, 140, 0.8));
+  scale: 1.06;
+}
+/* Sounding: a gold glory flares behind them on the beat (80 BPM), and the
+   horns lift and sway as they blow. */
+.horns::before,
+.horns::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  translate: -50% -50%;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.5s;
+  z-index: -1;
+}
+.horns::before {
+  width: 120%;
+  aspect-ratio: 1;
+  background: radial-gradient(closest-side, rgba(250, 222, 150, 0.75), rgba(250, 222, 150, 0.25) 55%, rgba(250, 222, 150, 0));
+}
+.horns::after {
+  width: 150%;
+  aspect-ratio: 1;
+  background: repeating-conic-gradient(from 0deg, rgba(214, 170, 80, 0.5) 0deg 1.2deg, rgba(214, 170, 80, 0) 1.2deg 9deg);
+  -webkit-mask: radial-gradient(closest-side, transparent 18%, #000 30%, transparent 72%);
+  mask: radial-gradient(closest-side, transparent 18%, #000 30%, transparent 72%);
+}
+.horns[data-on]::before {
+  animation: hhGlory 0.75s ease-out infinite;
+}
+.horns[data-on]::after {
+  opacity: 1;
+  animation: hhRays 24s linear infinite;
+}
+.horns[data-on] img {
+  filter: sepia(0.35) drop-shadow(0 0 8px rgba(246, 210, 120, 0.95)) drop-shadow(0 0 20px rgba(246, 210, 120, 0.5));
+  animation: hhBlow 1.5s ease-in-out infinite;
+}
+@keyframes hhGlory {
+  0% {
+    opacity: 0.95;
+    scale: 0.9;
+  }
+  100% {
+    opacity: 0.35;
+    scale: 1.08;
+  }
+}
+@keyframes hhRays {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes hhBlow {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+  25% {
+    transform: translateY(-4%) rotate(-1.5deg) scale(1.05);
+  }
+  50% {
+    transform: translateY(-1%) rotate(0deg) scale(1.01);
+  }
+  75% {
+    transform: translateY(-4%) rotate(1.5deg) scale(1.05);
+  }
+}
+.horns:focus-visible {
+  outline: 1.5px solid #5a4128;
+  outline-offset: 2px;
+}
+
+/* The sleigh bells, tied under the wreath's velvet bow. */
+.bells {
+  position: absolute;
+  left: 49%;
+  top: 73%;
+  width: 24%;
+  translate: -50% 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  z-index: 2;
+}
+.bells svg {
+  display: block;
+  width: 100%;
   overflow: visible;
 }
-.ovalLine {
-  fill: rgba(245, 239, 228, 0.7);
-  stroke: rgba(60, 45, 25, 0.35);
-  stroke-width: 0.6;
+.bells:focus-visible {
+  outline: 1.5px solid #b5832c;
+  outline-offset: 2px;
+  border-radius: 8px;
 }
-.ovalDot {
-  fill: rgba(60, 45, 25, 0.55);
+.bellCord {
+  stroke: #9b7228;
+  stroke-width: 0.8;
 }
-.playhead {
-  fill: #b5832c;
-  filter: drop-shadow(0 0 3px rgba(214, 160, 60, 0.9));
+.bellLoop {
+  fill: none;
+  stroke: #9b7228;
+  stroke-width: 0.8;
+}
+.bellSlot {
+  fill: none;
+  stroke: #5a3a0c;
+  stroke-width: 0.9;
+  stroke-linecap: round;
+}
+.bellHole {
+  fill: #4a2f08;
+}
+.bell {
+  transform-box: view-box;
+  transform-origin: 60px 16px;
+  transition: rotate 0.3s;
+}
+.bells:hover .bell {
+  rotate: 4deg;
+}
+.bells[data-on] .bell {
+  animation: hhJingle 0.375s ease-in-out infinite alternate;
+  animation-delay: calc(var(--i) * -0.12s);
+}
+@keyframes hhJingle {
+  from {
+    rotate: -7deg;
+  }
+  to {
+    rotate: 7deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bells[data-on] .bell,
+  .horns[data-on] img,
+  .horns[data-on]::before,
+  .horns[data-on]::after {
+    animation: none;
+  }
 }
 .ovalText {
   position: absolute;
-  inset: 14% 12%;
+  z-index: 1;
+  pointer-events: none;
+  inset: 25% 27% 37% 27%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: calc(var(--d) * 0.06);
+  gap: calc(var(--w) * 0.018);
   text-align: center;
 }
-.ovalEyebrow {
-  font-family: var(--font-mono);
-  font-size: 9px;
-  letter-spacing: 0.32em;
-  color: var(--ink-faint);
+/* A soft pool of light behind the words, over the sunburst. */
+.ovalText::before {
+  content: "";
+  position: absolute;
+  inset: -12%;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(247, 242, 233, 0.95), rgba(247, 242, 233, 0.7) 70%, rgba(247, 242, 233, 0));
 }
 .ovalTitle {
   font-family: var(--serif);
   font-style: italic;
   font-weight: 500;
-  font-size: calc(var(--d) * 0.15);
-  line-height: 1.02;
+  font-size: calc(var(--w) * 0.064);
+  line-height: 1.05;
   color: var(--ink);
   text-wrap: balance;
 }
-.stage[data-full] .ovalTitle {
-  color: #8a6420;
-}
-.pips {
-  display: flex;
-  gap: 5px;
-}
-.pips i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  border: 1px solid rgba(60, 45, 25, 0.45);
-  transition: background 0.3s, border-color 0.3s;
-}
-.pips i[data-on] {
-  background: var(--disc);
-  border-color: var(--disc);
-}
 .ovalHint {
   font-family: var(--font-mono);
-  font-size: 9px;
-  letter-spacing: 0.16em;
+  font-size: clamp(6.5px, calc(var(--w) * 0.024), 9px);
+  letter-spacing: 0.12em;
+  line-height: 1.5;
   text-transform: uppercase;
+  text-wrap: balance;
   color: var(--ink-dim);
 }
 
@@ -286,26 +475,21 @@
   aspect-ratio: var(--aspect);
   translate: -50% 0;
   transform-origin: 50% 90%;
-  transition: translate 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition: translate 0.5s cubic-bezier(0.2, 0.7, 0.2, 1), scale 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.head:hover .bust,
+.head:focus-visible .bust {
+  scale: 1.05;
 }
 .head[data-on] .bust {
   translate: -50% calc(var(--d) * -0.05);
-  animation: hhSway 1.5s ease-in-out infinite alternate;
 }
-.head[data-head="ceres"][data-on] .bust,
-.head[data-head="bacchus"][data-on] .bust {
-  animation-direction: alternate-reverse;
+/* Moving to the music: --bob kicks on each beat, --sway rocks across two
+   beats, --amp swells with the voice's loudness (all set per frame). */
+.bust {
+  transform: translateY(calc(var(--bob, 0) * var(--d) * -0.018)) rotate(calc(var(--sway, 0) * 1deg)) scale(calc(1 + var(--amp, 0) * 0.025 + var(--bob, 0) * 0.008));
 }
-@keyframes hhSway {
-  from {
-    rotate: -1.4deg;
-  }
-  to {
-    rotate: 1.4deg;
-  }
-}
-.bustImg,
-.jaw {
+.bustImg {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -314,82 +498,18 @@
   -webkit-user-drag: none;
   pointer-events: none;
 }
+.head[data-head="bacchus"] {
+  --tone: brightness(0.9) contrast(0.95) sepia(0.06);
+}
+.head[data-head="apollo"] {
+  --tone: brightness(0.97);
+}
 .bustImg {
-  filter: sepia(0.35) saturate(0.7) brightness(0.88) contrast(0.92) drop-shadow(0 10px 14px rgba(50, 35, 15, 0.22));
+  filter: var(--tone, brightness(1)) sepia(0.35) saturate(0.7) brightness(0.88) contrast(0.92) drop-shadow(0 10px 14px rgba(50, 35, 15, 0.22));
   transition: filter 0.5s;
 }
 .head[data-on] .bustImg {
-  filter: drop-shadow(0 14px 18px rgba(50, 35, 15, 0.28));
-}
-
-/* The singing mouth: a dark gap opens at the lip line and a soft-masked copy
-   of the chin drops with the part's loudness. */
-.mouth {
-  position: absolute;
-  left: calc(var(--mx) * 100%);
-  top: calc(var(--my) * 100%);
-  width: calc(var(--mw) * 72%);
-  height: calc(var(--amp, 0) * 3%);
-  translate: -50% -15%;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at 50% 40%, #3a2820 25%, #6b4d3e 70%, rgba(107, 77, 62, 0) 100%);
-}
-.jaw {
-  -webkit-mask:
-    linear-gradient(180deg, transparent calc(var(--my) * 100%), #000 calc(var(--my) * 100% + 0.6%)),
-    radial-gradient(
-      ellipse calc(var(--mw) * 160%) 10% at calc(var(--mx) * 100%) calc((var(--my) + 0.05) * 100%),
-      #000 55%,
-      transparent 100%
-    );
-  -webkit-mask-composite: source-in;
-  mask:
-    linear-gradient(180deg, transparent calc(var(--my) * 100%), #000 calc(var(--my) * 100% + 0.6%)),
-    radial-gradient(
-      ellipse calc(var(--mw) * 160%) 10% at calc(var(--mx) * 100%) calc((var(--my) + 0.05) * 100%),
-      #000 55%,
-      transparent 100%
-    );
-  mask-composite: intersect;
-  translate: 0 calc(var(--amp, 0) * 2.4%);
-}
-.head:not([data-on]) .jaw {
-  filter: sepia(0.35) saturate(0.7) brightness(0.88) contrast(0.92);
-}
-
-.sylLayer {
-  position: absolute;
-  left: calc(var(--mx) * 100%);
-  top: calc(var(--my) * 100%);
-  width: 0;
-  height: 0;
-  pointer-events: none;
-}
-.syl {
-  position: absolute;
-  left: 0;
-  top: 0;
-  white-space: nowrap;
-  font-family: var(--serif);
-  font-style: italic;
-  font-weight: 600;
-  font-size: calc(var(--d) * 0.13);
-  color: var(--ink);
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6);
-  animation: hhRise 1.7s cubic-bezier(0.2, 0.6, 0.3, 1) forwards;
-}
-@keyframes hhRise {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, 0) scale(0.7);
-  }
-  15% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(calc(-50% + var(--dx)), calc(var(--d) * -0.55)) scale(1.05);
-  }
+  filter: var(--tone, brightness(1)) drop-shadow(0 14px 18px rgba(50, 35, 15, 0.28));
 }
 
 .label {
@@ -425,25 +545,38 @@
   position: absolute;
   right: 4%;
   top: calc(var(--d) * 0.52);
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  color: var(--ink-dim);
-  background: rgba(245, 239, 228, 0.85);
-  border: 1px solid rgba(60, 45, 25, 0.25);
+  color: var(--ink);
+  background: rgba(245, 239, 228, 0.92);
+  border: 1px solid rgba(60, 45, 25, 0.3);
+  box-shadow: 0 2px 6px rgba(60, 40, 15, 0.15);
   opacity: 0;
-  transition: opacity 0.3s;
+  scale: 0.85;
+  transition: opacity 0.3s, scale 0.3s;
+}
+.key svg {
+  width: 10px;
+  height: 10px;
+  fill: currentColor;
 }
 .head:hover .key,
 .head:focus-visible .key {
   opacity: 1;
+  scale: 1;
 }
-.head:hover .disc {
-  scale: 1.03;
+.head:hover .disc,
+.head:focus-visible .disc {
+  scale: 1.08;
+  filter: saturate(0.85) brightness(1.02);
+  opacity: 0.95;
+}
+.head[data-on]:hover .disc {
+  filter: saturate(1.15);
+  opacity: 1;
 }
 .head:focus-visible {
   outline: none;
@@ -451,19 +584,6 @@
 .head:focus-visible .disc {
   outline: 2px solid var(--ink);
   outline-offset: 4px;
-}
-
-.panelFoot {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 5%;
-  text-align: center;
-  font-family: var(--font-mono);
-  font-size: 8px;
-  line-height: 1.7;
-  letter-spacing: 0.24em;
-  color: var(--ink-faint);
 }
 
 /* Back / next arrows under a head, for cycling its takes. */
@@ -535,14 +655,15 @@
   position: relative;
   z-index: 2;
   text-align: center;
-  margin-top: calc(var(--d) * 0.35);
+  margin-top: calc(var(--d) * 0.08);
 }
 .messageLine {
   margin: 0;
   font-family: var(--serif);
   font-style: italic;
   font-weight: 500;
-  font-size: clamp(1.9rem, 1.2rem + 2.6vw, 3.4rem);
+  font-size: clamp(1.7rem, 1.1rem + 2.2vw, 3rem);
+  text-wrap: balance;
   line-height: 1.05;
   letter-spacing: -0.01em;
   color: var(--ink);
@@ -565,126 +686,297 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 10px 14px;
+  gap: 12px 14px;
   margin-top: 26px;
 }
-.ctrl {
-  font-family: var(--serif);
-  font-size: 1.05rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  padding: 9px 22px;
-  border-radius: 999px;
-  border: 1px solid rgba(60, 45, 25, 0.4);
-  background: rgba(245, 239, 228, 0.5);
+/* The play controls: round engraved buttons with a small caption. */
+.iconSet {
+  display: flex;
+  gap: clamp(8px, 2vw, 18px);
+}
+.iconBtn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--ink);
   cursor: pointer;
-  transition: background 0.2s, opacity 0.2s;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  -webkit-tap-highlight-color: transparent;
 }
-.ctrl:hover:not(:disabled) {
+.iconBtn svg {
+  width: 52px;
+  height: 52px;
+  padding: 13px;
+  border-radius: 50%;
+  border: 1px solid rgba(60, 45, 25, 0.4);
+  background: rgba(245, 239, 228, 0.55);
+  box-shadow: 0 0 0 3px rgba(245, 239, 228, 0.35), 0 0 0 4px rgba(60, 45, 25, 0.12);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: background 0.2s, color 0.2s, box-shadow 0.3s, transform 0.15s;
+}
+.iconSolid {
+  fill: currentColor;
+  stroke: none;
+}
+.iconBtn:hover:not(:disabled) svg {
   background: rgba(60, 45, 25, 0.08);
 }
-.ctrl:disabled {
-  opacity: 0.4;
+.iconBtn:active:not(:disabled) svg {
+  transform: scale(0.94);
+}
+.iconBtn:disabled {
+  opacity: 0.38;
   cursor: default;
 }
-.ctrl:focus-visible {
+.iconBtn:focus-visible {
+  outline: none;
+}
+.iconBtn:focus-visible svg {
   outline: 2px solid var(--ink);
   outline-offset: 3px;
 }
-.keysHint {
+.iconBtn[data-on] svg {
+  color: #f6ecd6;
+  background: #8a6420;
+  border-color: #8a6420;
+  box-shadow: 0 0 0 3px rgba(245, 239, 228, 0.35), 0 0 16px rgba(214, 170, 80, 0.7);
+}
+.iconBtn[data-on] .fader1 {
+  animation: hhFade 3.2s ease-in-out infinite alternate;
+}
+.iconBtn[data-on] .fader2 {
+  animation: hhFade 2.4s ease-in-out -1s infinite alternate-reverse;
+}
+.iconBtn[data-on] .fader3 {
+  animation: hhFade 2.8s ease-in-out -0.5s infinite alternate;
+}
+@keyframes hhFade {
+  from {
+    translate: 0 -4px;
+  }
+  to {
+    translate: 0 4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .iconBtn[data-on] rect {
+    animation: none;
+  }
+}
+.share {
   width: 100%;
-  text-align: center;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
   font-family: var(--font-mono);
   font-size: 9px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
+  color: var(--ink-dim);
+}
+.share > a,
+.share > button {
+  padding: 0;
+  background: none;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid rgba(60, 45, 25, 0.3);
+  color: var(--ink);
+  transition: background 0.2s;
+}
+.share > a:hover,
+.share > button:hover {
+  background: rgba(60, 45, 25, 0.08);
+}
+.share > a:focus-visible,
+.share > button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.share svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+/* The email share form: a small parchment card over the page. */
+.shareDialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  width: min(440px, calc(100vw - 32px));
+  padding: 0;
+  border: 1px solid rgba(60, 45, 25, 0.3);
+  border-radius: 14px;
+  background: #f4eee3;
+  color: var(--ink);
+  box-shadow: 0 30px 80px -20px rgba(30, 20, 5, 0.5);
+  text-transform: none;
+  letter-spacing: normal;
+}
+.shareDialog::backdrop {
+  background: rgba(20, 14, 6, 0.45);
+  backdrop-filter: blur(2px);
+}
+.shareForm {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px;
+  text-align: left;
+}
+.shareForm h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 500;
+  font-size: 1.7rem;
+  line-height: 1;
+}
+.shareForm label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.shareForm label > span,
+.sharePreview > span {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+.shareForm label em {
+  font-style: normal;
   color: var(--ink-faint);
 }
-
-/* ---- notes (site tokens) ---- */
-.notes {
-  margin-top: var(--section-y);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  gap: 32px 64px;
+.shareForm input,
+.shareForm textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid rgba(60, 45, 25, 0.3);
+  border-radius: 8px;
+  background: #fbf8f2;
+  color: var(--ink);
+  font: 1rem/1.4 var(--serif);
+  resize: vertical;
 }
-.notesHead p {
-  margin: 0;
-  color: var(--fg-dim);
-  line-height: 1.55;
-  max-width: 44ch;
+.shareForm input:focus-visible,
+.shareForm textarea:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
 }
-.partList {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 22px 28px;
+.sharePreview {
+  padding: 12px 14px;
+  border-left: 2px solid rgba(168, 139, 87, 0.6);
+  background: rgba(168, 139, 87, 0.08);
+  font-family: var(--serif);
+  font-size: 0.98rem;
+  line-height: 1.4;
+  color: var(--ink-dim);
 }
-.partList li {
-  display: grid;
-  grid-template-columns: 14px minmax(0, 1fr);
-  column-gap: 10px;
-  row-gap: 2px;
-  border-top: 1px solid var(--line);
-  padding-top: 14px;
+.sharePreview p {
+  margin: 6px 0 0;
 }
-.partDot {
-  grid-row: span 3;
-  width: 10px;
-  height: 10px;
-  margin-top: 6px;
-  border-radius: 50%;
-  background: var(--disc);
-}
-.partList strong {
-  font-weight: 600;
-}
-.partList em {
-  font-style: normal;
+.shareLink {
   font-family: var(--font-mono);
   font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--fg-dim);
+  word-break: break-all;
+  color: var(--ink-faint);
 }
-.partList span:last-child {
-  font-size: var(--text-caption);
-  color: var(--fg-faint);
-}
-.credit {
-  grid-column: 2;
+.shareDone {
   margin: 0;
-  font-size: var(--text-caption);
-  color: var(--fg-faint);
+  font-family: var(--serif);
+  font-size: 1.15rem;
+  line-height: 1.45;
+  color: var(--ink-dim);
 }
-.credit a {
-  color: var(--fg-dim);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.shareError {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 0.98rem;
+  color: #9b2d24;
+}
+.honeypot {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.shareActions button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.shareActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.shareActions button {
+  padding: 9px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(60, 45, 25, 0.35);
+  background: none;
+  color: var(--ink);
+  font: 600 1rem var(--serif);
+  cursor: pointer;
+}
+.shareActions button[data-primary] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #f4eee3;
+}
+.shareActions button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 /* ---- tablet / phone: panel on top, heads in two rows of three ---- */
 @media (max-width: 980px) {
   .stage {
     --d: min(27vw, 170px);
+    padding-top: 22px;
+  }
+  /* The last row's take arrows hang below the heads: leave them room. */
+  .message {
+    margin-top: calc(var(--d) * 0.3);
   }
   .row {
     flex-direction: column;
-    gap: calc(var(--d) * 0.2);
+    gap: calc(var(--d) * 0.04);
   }
   .panelWrap {
     order: -1;
-    margin-bottom: calc(var(--d) * 0.1);
+  }
+  .row > .panelWrap {
+    margin-inline: 0;
   }
   .panel {
-    width: calc(var(--d) * 1.9);
-    height: calc(var(--d) * 2.75);
-  }
-  .ovalTitle {
-    font-size: calc(var(--d) * 0.2);
+    --w: calc(var(--d) * 2.35);
   }
   .cluster .slot + .slot {
     margin-left: calc(var(--d) * -0.04);
@@ -699,14 +991,27 @@
     width: calc(var(--d) * 11);
     height: calc(var(--d) * 11);
   }
-  .notes {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .credit {
-    grid-column: 1;
-  }
+
 }
 @media (max-width: 560px) {
+  /* Keep each head's take arrows within its own width so neighbours don't overlap. */
+  .takes {
+    gap: 2px;
+  }
+  .takeBtn {
+    width: 22px;
+    height: 22px;
+  }
+  .takeLabel {
+    min-width: 0;
+    max-width: calc(var(--d) - 50px);
+    font-size: 0.8rem;
+  }
+  .takeLabel,
+  .takeLabel small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .labelPart {
     font-size: 7.5px;
     letter-spacing: 0.08em;
@@ -714,22 +1019,18 @@
   .labelName {
     font-size: calc(var(--d) * 0.15);
   }
-  .partList {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+
 }
 
 @media (hover: none) {
-  .key,
-  .keysOnly {
+  .key {
     display: none;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .rays,
-  .disc::after,
-  .head[data-on] .bust {
+  .disc::after {
     animation: none;
   }
 }

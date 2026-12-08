@@ -1,0 +1,26 @@
+[
+ {
+  "file": "bacchus/tenor1.mp3",
+  "bars": 8,
+  "take": 1,
+  "label": "Tenor 1",
+  "gain": 0.674,
+  "tail": 1.5
+ },
+ {
+  "file": "bacchus/tenor2.mp3",
+  "bars": 8,
+  "take": 2,
+  "label": "Tenor 2",
+  "gain": 0.406,
+  "tail": 1.5
+ },
+ {
+  "file": "bacchus/tenor3.mp3",
+  "bars": 8,
+  "take": 3,
+  "label": "Tenor 3",
+  "gain": 0.78,
+  "tail": 1.5
+ }
+]

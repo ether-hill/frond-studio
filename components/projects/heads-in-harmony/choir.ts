@@ -1,51 +1,60 @@
 /**
  * Heads in Harmony: the choir engine.
  *
- * Six parts, synthesised live with the Web Audio API (no samples). Every part
- * runs off one clock and one 8-bar progression in D major, so any mix of heads
- * harmonises. Sung parts are formant voices: two detuned saws with vibrato,
- * filtered through three vowel formants. Beatbox and bells are shaped noise.
+ * Six parts, all recordings (ElevenLabs takes), played with the Web Audio API
+ * off one clock: 8 bars of 4/4 at 80 BPM in D major, round and round.
  *
- *   Apollo  — lead melody ("loo", "lah")
- *   Ceres   — three-part "ooh-wah" pad (barbershop close harmony)
- *   Mercury — beatbox (kick "b", snare "k", hats "ts")
- *   Minerva — ancient chant: an "Om" drone on D and A with an overtone whistle
- *   Bacchus — barbershop bass ("bom bom ba-dom")
- *   Diana   — sleigh bells and star-bright glockenspiel
+ *   Apollo  — angelic choir takes. He leads: the song's chords are his take's.
+ *   Ceres   — three sung voices holding a harmony under Apollo's chords,
+ *             gliding from chord to chord (takes: ooh, aah, men's ooh)
+ *   Mercury — vocal percussion from around the world (konnakol, kecak, darbuka…)
+ *   Minerva — a deep, natural "Om", one breath every two bars
+ *   Bacchus — a cappella operatic tenor takes, sung in D over the song
+ *   Diana   — a spoken blessing, far off in the cathedral
+ *
+ * And two extras outside the six: the wreath's sleigh bells (a soft loop) and
+ * the heavenly horns (a horn section holding one long, powerful D major chord).
+ *
+ * Takes and samples are loaded by ./voices (from page load). Until a part's
+ * recording has arrived, that part is silent.
  */
+
+import {
+  MANIFESTS,
+  loadBuffer,
+  loadManifest,
+  type HornsInfo,
+  type NarrationInfo,
+  type SampleInfo,
+  type TakeInfo,
+  type VoiceSet,
+} from "./voices";
 
 export const BPM = 80;
 export const STEPS_PER_BAR = 16;
 export const BARS = 8;
 export const LOOP_STEPS = STEPS_PER_BAR * BARS;
 const STEP = 60 / BPM / 4;
+const BEAT = STEP * 4;
+const BAR = STEP * STEPS_PER_BAR;
 
 export type PartId = "apollo" | "ceres" | "mercury" | "minerva" | "bacchus" | "diana";
 export const PART_IDS: PartId[] = ["apollo", "ceres", "mercury", "minerva", "bacchus", "diana"];
 
-export type Syllable = { time: number; part: PartId; text: string };
+/** Heads whose takes can be cycled. */
+const TAKE_PARTS = ["apollo", "mercury", "bacchus"] as const;
+type TakePart = (typeof TAKE_PARTS)[number];
 
-const mtof = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
+
 
 // ---------------------------------------------------------------------------
-// The song
+// Chords
 // ---------------------------------------------------------------------------
 
-// Chord per bar. Each lists bass root (MIDI) and Ceres' three-note voicing;
-// bar 4 moves from sus4 to dominant at its midpoint.
-type Chord = { root: number; pad: number[]; pad2?: number[] };
-const CHORDS: Chord[] = [
-  { root: 38, pad: [62, 66, 69] }, // D
-  { root: 47, pad: [62, 66, 71] }, // Bm7
-  { root: 43, pad: [62, 66, 71] }, // Gmaj7
-  { root: 45, pad: [62, 64, 69], pad2: [61, 64, 67] }, // A7sus4 → A7
-  { root: 42, pad: [62, 66, 69] }, // D/F#
-  { root: 40, pad: [62, 67, 71] }, // Em7
-  { root: 43, pad: [64, 67, 71] }, // G6
-  { root: 45, pad: [61, 64, 67] }, // A7
-];
+/** A bar's harmony: its pitch classes (root first) and a close three-note voicing. */
+type Chord = { root: number; tones: number[]; pad: number[] };
 
-// Chords by name, for following Apollo's choir takes. Pitch classes, root first.
+// Pitch classes, root first.
 const CHORD_TONES: Record<string, number[]> = {
   D: [2, 6, 9], Dmaj7: [2, 6, 9, 1], D6: [2, 6, 9, 11],
   Em: [4, 7, 11], Em7: [4, 7, 11, 2],
@@ -65,179 +74,61 @@ function chordFromName(name: string): Chord {
     .slice(0, 3)
     .map((i) => 61 + ((tones[i] - 61 + 120) % 12))
     .sort((a, b) => a - b);
-  return { root, pad };
+  return { root, tones, pad };
 }
 
-// Apollo's tune: [bar, step, duration in steps, MIDI, vowel, syllable].
-// Written an octave up; sung an octave down (LEAD_OCTAVE), in tenor range.
-const LEAD_OCTAVE = -12;
-type Note = [number, number, number, number, Vowel, string];
-const MELODY: Note[] = [
-  [0, 0, 4, 66, "u", "loo"], [0, 4, 4, 69, "a", "la"], [0, 8, 6, 74, "a", "lah"], [0, 14, 2, 73, "u", "loo"],
-  [1, 0, 6, 71, "a", "lah"], [1, 6, 2, 69, "u", "loo"], [1, 8, 8, 66, "a", "aah"],
-  [2, 0, 4, 67, "u", "loo"], [2, 4, 4, 71, "a", "la"], [2, 8, 4, 74, "a", "lah"], [2, 12, 4, 76, "o", "oh"],
-  [3, 0, 6, 74, "a", "aah"], [3, 6, 6, 73, "o", "oh"], [3, 12, 4, 69, "u", "loo"],
-  [4, 0, 4, 66, "u", "loo"], [4, 4, 2, 69, "a", "la"], [4, 6, 2, 71, "a", "la"], [4, 8, 8, 69, "a", "lah"],
-  [5, 0, 4, 67, "u", "loo"], [5, 4, 4, 71, "a", "la"], [5, 8, 4, 74, "a", "lah"], [5, 12, 4, 71, "u", "loo"],
-  [6, 0, 6, 76, "a", "aah"], [6, 6, 2, 74, "u", "loo"], [6, 8, 4, 71, "a", "la"], [6, 12, 4, 67, "u", "loo"],
-  [7, 0, 4, 69, "a", "lah"], [7, 4, 4, 73, "a", "la"], [7, 8, 2, 76, "o", "oh"], [7, 10, 6, 73, "u", "ooh"],
-];
+const pc = (m: number) => ((m % 12) + 12) % 12;
 
-// Mercury's groove, per bar: k = kick, s = snare, h = hat, o = open hat
-const GROOVE = "k.h.s.hkh.k.s.ho";
-const FILL = "k.h.s.hkh.kssss.";
-
-// ---------------------------------------------------------------------------
-// Formant voice
-// ---------------------------------------------------------------------------
-
-type Vowel = "a" | "e" | "i" | "o" | "u" | "m";
-const FORMANTS: Record<Vowel, [number[], number[]]> = {
-  a: [[800, 1150, 2900], [1, 0.5, 0.25]],
-  e: [[400, 1700, 2600], [1, 0.35, 0.3]],
-  i: [[300, 2200, 3000], [1, 0.25, 0.2]],
-  o: [[450, 800, 2830], [1, 0.6, 0.1]],
-  u: [[325, 700, 2530], [1, 0.3, 0.05]],
-  m: [[260, 1000, 2500], [1, 0.05, 0.02]],
-};
-const QS = [9, 12, 15];
-
-class FormantVoice {
-  private oscs: OscillatorNode[] = [];
-  private filters: BiquadFilterNode[] = [];
-  private fgains: GainNode[] = [];
-  readonly env: GainNode;
-
-  constructor(
-    private ctx: AudioContext,
-    out: AudioNode,
-    private shift = 1,
-    vibratoCents = 16,
-    makeup = 5,
-  ) {
-    const src = ctx.createGain();
-    src.gain.value = 0.5;
-    const lfo = ctx.createOscillator();
-    lfo.frequency.value = 4.6 + Math.random() * 1.2;
-    const lfoAmt = ctx.createGain();
-    lfoAmt.gain.value = vibratoCents;
-    lfo.connect(lfoAmt);
-    lfo.start();
-    for (const det of [-7, 7]) {
-      const o = ctx.createOscillator();
-      o.type = "sawtooth";
-      o.detune.value = det;
-      lfoAmt.connect(o.detune);
-      o.connect(src);
-      o.start();
-      this.oscs.push(o);
+/**
+ * Ceres' three voices through the progression: each chord takes the voicing
+ * closest to the last one, so voices hold common notes and step to the rest,
+ * the way a real choir sings it.
+ */
+function voiceLead(chords: Chord[], lo = 58, centreAt = 66): number[][] {
+  const out: number[][] = [];
+  let prev: number[] | null = null;
+  for (const c of chords) {
+    const t = c.tones;
+    const sets = t.length > 3 ? [[t[1], t[2], t[3]], [t[0], t[1], t[3]]] : [t.slice(0, 3)];
+    let best = c.pad;
+    let bestCost = Infinity;
+    for (const set of sets) {
+      const opts = set.map((p) => Array.from({ length: 18 }, (_, k) => lo + k).filter((m) => pc(m) === p));
+      for (const a of opts[0])
+        for (const b of opts[1])
+          for (const d of opts[2]) {
+            const v = [a, b, d].sort((x, y) => x - y);
+            if (v[2] - v[0] > 12 || v[1] - v[0] < 2 || v[2] - v[1] < 2) continue;
+            const centre = (v[0] + v[2]) / 2;
+            const move = prev ? v.reduce((sum, m, i) => sum + Math.abs(m - prev![i]), 0) : 0;
+            const cost = move + Math.abs(centre - centreAt) * (prev ? 0.3 : 2);
+            if (cost < bestCost) {
+              bestCost = cost;
+              best = v;
+            }
+          }
     }
-    this.env = ctx.createGain();
-    this.env.gain.value = 0;
-    const sum = ctx.createGain();
-    sum.gain.value = makeup;
-    for (let i = 0; i < 3; i++) {
-      const f = ctx.createBiquadFilter();
-      f.type = "bandpass";
-      f.Q.value = QS[i];
-      const g = ctx.createGain();
-      src.connect(f).connect(g).connect(sum);
-      this.filters.push(f);
-      this.fgains.push(g);
-    }
-    this.vowel(ctx.currentTime, "m", 0);
-    sum.connect(this.env).connect(out);
+    out.push(best);
+    prev = best;
   }
-
-  pitch(t: number, midi: number, glide = 0.03) {
-    const f = mtof(midi);
-    for (const o of this.oscs) {
-      o.frequency.cancelScheduledValues(t);
-      o.frequency.setTargetAtTime(f, t, glide);
-    }
-  }
-
-  vowel(t: number, v: Vowel, ramp = 0.05) {
-    const [fr, gs] = FORMANTS[v];
-    for (let i = 0; i < 3; i++) {
-      const fp = this.filters[i].frequency;
-      const gp = this.fgains[i].gain;
-      if (ramp <= 0) {
-        fp.setValueAtTime(fr[i] * this.shift, t);
-        gp.setValueAtTime(gs[i], t);
-      } else {
-        fp.setTargetAtTime(fr[i] * this.shift, t, ramp / 3);
-        gp.setTargetAtTime(gs[i], t, ramp / 3);
-      }
-    }
-  }
-
-  /** Attack to `level`, hold, release. */
-  note(t: number, dur: number, level: number, attack = 0.04, release = 0.12) {
-    const g = this.env.gain;
-    g.cancelScheduledValues(t);
-    g.setTargetAtTime(level, t, attack / 3);
-    g.setTargetAtTime(0, t + Math.max(attack, dur - release), release / 3);
-  }
-
-  stop() {
-    for (const o of this.oscs) o.stop();
-  }
+  return out;
 }
 
+type Arrangement = { voicings: number[][] };
+type Held = { midi: number; end: number; voice: Voice } | undefined;
+type Extra = "bells" | "horns";
+
+/** Used only until Apollo's first take's chords arrive. */
+const DEFAULT_CHORDS = ["D", "Bm7", "Gmaj7", "A7", "D", "Em7", "G6", "A7"].map(chordFromName);
+
 // ---------------------------------------------------------------------------
-// The engine
-// ---------------------------------------------------------------------------
 
-type LoopTake = {
-  file: string;
-  bars: number;
-  take: number;
-  gain?: number;
-  /** Seconds of ring-out after the last bar. */
-  tail?: number;
-  /** Chord names per bar (Apollo's choir takes). */
-  chords?: string[];
-  buf?: AudioBuffer;
-  loading?: Promise<void>;
-  hits?: { time: number; text: string }[];
-};
-
-/** Find the beatbox hits in a loop, so their syllables float on time. */
-function findHits(buf: AudioBuffer) {
-  const x = buf.getChannelData(0);
-  const sr = buf.sampleRate;
-  const hop = Math.round(sr * 0.01);
-  const energy: number[] = [];
-  const zcr: number[] = [];
-  for (let i = 0; i + hop * 2 < x.length; i += hop) {
-    let e = 0;
-    let z = 0;
-    for (let j = i; j < i + hop * 2; j++) {
-      e += x[j] * x[j];
-      if (j > i && x[j] >= 0 !== x[j - 1] >= 0) z++;
-    }
-    energy.push(Math.sqrt(e / (hop * 2)));
-    zcr.push(z / (hop * 2));
-  }
-  const max = Math.max(...energy);
-  const hits: { time: number; text: string }[] = [];
-  let last = -1;
-  for (let k = 3; k < energy.length; k++) {
-    const prev = Math.max(energy[k - 1], energy[k - 2], energy[k - 3]) + 1e-4;
-    if (energy[k] > max * 0.3 && energy[k] / prev > 1.8 && k - last > 14) {
-      const z = zcr[k] * sr;
-      hits.push({ time: k * 0.01, text: z > 4000 ? "ts" : z > 1500 ? "k" : "b" });
-      last = k;
-    }
-  }
-  return hits;
-}
-
-type SampleInfo = { file: string; midi?: number; loopStart?: number; loopEnd?: number };
+type Take = TakeInfo & { buf?: AudioBuffer };
 type Sample = SampleInfo & { buf: AudioBuffer };
-
+type SungSet = VoiceSet & { loaded?: Sample[] };
+type Narration = NarrationInfo & { buf?: AudioBuffer };
 type Part = { gain: GainNode; analyser: AnalyserNode; on: boolean; level: number };
+type Voice = { src: AudioBufferSourceNode; g: GainNode; start: number; end: number };
 
 export class Choir {
   readonly ctx: AudioContext;
@@ -245,16 +136,26 @@ export class Choir {
   private reverb: ConvolverNode;
   private cathedral: ConvolverNode;
   private parts = {} as Record<PartId, Part>;
-  private noise: AudioBuffer;
+  private droneBus: GainNode;
 
-  private lead!: FormantVoice;
-  private pad: FormantVoice[] = [];
-  private drone: FormantVoice[] = [];
-  private whistle!: BiquadFilterNode;
-  private bass!: FormantVoice;
-  private droneBus!: GainNode;
-  /** ElevenLabs voice samples, once loaded. Until then the synth voices sing. */
-  private samples: Record<string, Sample> | null = null;
+  private samples: Record<string, Sample> = {};
+  private takeLists: Partial<Record<TakePart, Take[]>> = {};
+  private variant: Record<TakePart, number> = { apollo: 0, mercury: 0, bacchus: 0 };
+  private voices: Record<TakePart, Voice[]> = { apollo: [], mercury: [], bacchus: [] };
+
+  /** Ceres' voice takes and Diana's narrations. */
+  private harmony: SungSet[] = [];
+  private narrations: Narration[] = [];
+  private alt = { ceres: 0, diana: 0 };
+  /** What each of Ceres' three voices is holding. */
+  private ceresHeld: Held[] = [];
+  private dianaNext: number | null = null;
+  private dianaVoice: Voice | null = null;
+  private arrangements = new WeakMap<Chord[], Arrangement>();
+
+  /** The song's chords, bar by bar. They follow Apollo's choir take. */
+  private chords: Chord[] = DEFAULT_CHORDS;
+  private pendingChords: { at: number; chords: Chord[] } | null = null;
 
   private timer: number | null = null;
   private step = 0;
@@ -263,20 +164,21 @@ export class Choir {
   private running = false;
   private stopAt = 0;
 
-  /** Syllables to float from each head, in audio time. Drained by the UI. */
-  readonly syllables: Syllable[] = [];
+  /** The extras: the wreath's sleigh bells and the heavenly horns. */
+  private extras = {} as Record<Extra, { gain: GainNode; on: boolean; level: number }>;
+  private hornChord: (HornsInfo["chord"] & { buf: AudioBuffer }) | null = null;
+  private hornSrc: AudioBufferSourceNode | null = null;
 
-  /** Mercury's takes: ElevenLabs loops, then the one-shot kit. */
-  private loopTakes: Partial<Record<PartId, LoopTake[]>> = {};
-  /** The song's chords, bar by bar. They follow Apollo's choir take. */
-  private chords: Chord[] = CHORDS;
-  private pendingChords: { at: number; chords: Chord[] } | null = null;
-  private variant: Record<PartId, number> = { apollo: 0, ceres: 0, mercury: 0, minerva: 0, bacchus: 0, diana: 0 };
+  /** Called when a head's takes change (a list arrives). */
+  onTakes?: () => void;
 
-  constructor() {
+  constructor(initialTakes: Partial<Record<PartId, number>> = {}) {
     const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     this.ctx = new AC({ latencyHint: "interactive" });
     const ctx = this.ctx;
+    for (const id of TAKE_PARTS) this.variant[id] = initialTakes[id] ?? 0;
+    this.alt.ceres = initialTakes.ceres ?? 0;
+    this.alt.diana = initialTakes.diana ?? 0;
 
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -16;
@@ -290,7 +192,7 @@ export class Choir {
     this.master.connect(comp);
 
     this.reverb = ctx.createConvolver();
-    this.reverb.buffer = this.impulse(3.4, 2.6);
+    this.reverb.buffer = this.roomImpulse(3.4, 2.6);
     const wet = ctx.createGain();
     wet.gain.value = 0.34;
     this.reverb.connect(wet).connect(this.master);
@@ -302,13 +204,10 @@ export class Choir {
     nave.gain.value = 0.55;
     this.cathedral.connect(nave).connect(this.master);
 
-    this.noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-    const d = this.noise.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-
-    const levels: Record<PartId, number> = { apollo: 0.78, ceres: 0.45, mercury: 0.9, minerva: 0.4, bacchus: 0.55, diana: 0.8 };
-    const sends: Record<PartId, number> = { apollo: 0.15, ceres: 0.8, mercury: 0.12, minerva: 1, bacchus: 0.35, diana: 0.7 };
-    const cathedralSends: Partial<Record<PartId, number>> = { apollo: 0.85, ceres: 0.25, minerva: 0.3 };
+    const levels: Record<PartId, number> = { apollo: 0.78, ceres: 0.5, mercury: 1, minerva: 0.4, bacchus: 0.7, diana: 0.95 };
+    const sends: Record<PartId, number> = { apollo: 0.15, ceres: 0.6, mercury: 0.12, minerva: 1, bacchus: 0.3, diana: 0.8 };
+    // Diana speaks from far down the nave: the most cathedral of anyone.
+    const cathedralSends: Partial<Record<PartId, number>> = { apollo: 0.85, ceres: 0.5, minerva: 0.3, bacchus: 0.45, diana: 1.2 };
     for (const id of PART_IDS) {
       const gain = ctx.createGain();
       gain.gain.value = 0;
@@ -328,86 +227,209 @@ export class Choir {
       this.parts[id] = { gain, analyser, on: false, level: levels[id] };
     }
 
-    this.lead = new FormantVoice(ctx, this.parts.apollo.gain, 1.05, 22, 5);
-    for (let i = 0; i < 3; i++) this.pad.push(new FormantVoice(ctx, this.parts.ceres.gain, 1.18, 12, 4));
-    // Minerva: low drone voices, plus a narrow resonance that sweeps the
-    // harmonics like overtone singing.
-    const droneBus = (this.droneBus = ctx.createGain());
-    droneBus.connect(this.parts.minerva.gain);
-    this.whistle = ctx.createBiquadFilter();
-    this.whistle.type = "bandpass";
-    this.whistle.Q.value = 38;
-    this.whistle.frequency.value = 880;
-    const whistleGain = ctx.createGain();
-    whistleGain.gain.value = 3.2;
-    droneBus.connect(this.whistle).connect(whistleGain).connect(this.parts.minerva.gain);
-    for (let i = 0; i < 2; i++) this.drone.push(new FormantVoice(ctx, droneBus, 0.92, 7, 5));
-    this.drone[0].pitch(ctx.currentTime, 38, 0);
-    this.drone[1].pitch(ctx.currentTime, 45, 0);
-    this.bass = new FormantVoice(ctx, this.parts.bacchus.gain, 0.9, 6, 6);
+    this.droneBus = ctx.createGain();
+    this.droneBus.connect(this.parts.minerva.gain);
+
+    // Extras: [level, room send, cathedral send]. The horns ring down the nave.
+    const extraMix: Record<Extra, [number, number, number]> = { bells: [0.8, 0.5, 0], horns: [0.5, 0.2, 0.35] };
+    for (const id of Object.keys(extraMix) as Extra[]) {
+      const [level, room, nave] = extraMix[id];
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      gain.connect(this.master);
+      const r = ctx.createGain();
+      r.gain.value = room;
+      gain.connect(r).connect(this.reverb);
+      if (nave) {
+        const c = ctx.createGain();
+        c.gain.value = nave;
+        gain.connect(c).connect(this.cathedral);
+      }
+      this.extras[id] = { gain, on: false, level };
+    }
+
     void this.loadSamples();
-    void this.loadLoops("mercury", "/heads-in-harmony/voices/mercury/loops.json");
-    void this.loadLoops("apollo", "/heads-in-harmony/voices/apollo/choirs.json");
+    void this.loadTakes("apollo", MANIFESTS.apollo);
+    void this.loadTakes("mercury", MANIFESTS.mercury);
+    void this.loadTakes("bacchus", MANIFESTS.bacchus);
+    void this.loadSung();
+    void this.loadHorns();
+  }
+
+  private async loadHorns() {
+    try {
+      const m = await loadManifest<HornsInfo>(MANIFESTS.horns);
+      this.hornChord = { ...m.chord, buf: await loadBuffer(m.chord.file) };
+      // Turned on before the recording arrived: swell in now.
+      if (this.extras.horns.on && !this.hornSrc) this.soundHorns(true, this.ctx.currentTime + 0.05);
+    } catch {
+      // No horns: they stay silent.
+    }
+  }
+
+  // ---- loading -----------------------------------------------------------
+
+  private async loadSamples() {
+    try {
+      const man = await loadManifest<Record<string, SampleInfo | string>>(MANIFESTS.samples);
+      await Promise.all(
+        Object.entries(man).map(async ([name, info]) => {
+          if (typeof info !== "object") return;
+          this.samples[name] = { ...info, buf: await loadBuffer(info.file) };
+        }),
+      );
+    } catch {
+      // Parts whose samples are missing stay silent.
+    }
+  }
+
+  private async loadSung() {
+    await Promise.allSettled([
+      loadManifest<VoiceSet[]>(MANIFESTS.ceres).then(async (sets) => {
+        this.harmony = sets.map((v) => ({ ...v }));
+        if (this.alt.ceres >= sets.length) this.alt.ceres = 0;
+        this.onTakes?.();
+        await this.fetchHarmony(this.alt.ceres);
+      }),
+      loadManifest<NarrationInfo[]>(MANIFESTS.diana).then(async (list) => {
+        this.narrations = list.map((n) => ({ ...n }));
+        if (this.alt.diana >= list.length) this.alt.diana = 0;
+        this.onTakes?.();
+        await this.fetchNarration(this.alt.diana);
+      }),
+    ]);
+  }
+
+  private async fetchHarmony(i: number) {
+    const set = this.harmony[i];
+    if (!set || set.loaded) return;
+    const loaded = await Promise.all(set.samples.map(async (info) => ({ ...info, buf: await loadBuffer(info.file) }) as Sample));
+    set.loaded = loaded;
+  }
+
+  private async fetchNarration(i: number) {
+    const n = this.narrations[i];
+    if (n && !n.buf) n.buf = await loadBuffer(n.file);
+  }
+
+  private async loadTakes(id: TakePart, manifest: string) {
+    try {
+      const list = (await loadManifest<TakeInfo[]>(manifest)).map((t) => ({ ...t }) as Take);
+      this.takeLists[id] = list;
+      if (this.variant[id] >= list.length) this.variant[id] = 0;
+      const current = list[this.variant[id]];
+      if (id === "apollo") this.followChords(current, 0);
+      this.onTakes?.();
+      if (current) await this.fetchTake(current);
+    } catch {
+      this.takeLists[id] = [];
+    }
+  }
+
+  private async fetchTake(take: Take) {
+    if (take.buf) return;
+    const buf = await loadBuffer(take.file);
+    if (!take.buf) {
+      take.buf = buf;
+      this.joinMidBar(take);
+    }
   }
 
   // ---- takes -------------------------------------------------------------
 
   /** Take labels for a head; one entry means there is nothing to cycle. */
   takes(id: PartId): string[] {
-    const loops = this.loopTakes[id] ?? [];
-    if (id === "mercury") return [...loops.map((l) => `Loop ${l.take}`), "Kit"];
-    if (id === "apollo" && loops.length) return loops.map((l) => `Choir ${l.take}`);
-    return ["Take 1"];
+    if (id === "apollo") return (this.takeLists.apollo ?? []).map((t) => `Choir ${t.take}`);
+    if (id === "mercury") return (this.takeLists.mercury ?? []).map((t) => t.label ?? `Loop ${t.take}`);
+    if (id === "bacchus") return (this.takeLists.bacchus ?? []).map((t) => t.label ?? `Tenor ${t.take}`);
+    if (id === "ceres") return this.harmony.map((h) => h.label);
+    if (id === "diana") return this.narrations.map((n) => n.label);
+    return [];
   }
 
   takeIndex(id: PartId) {
-    return this.variant[id];
+    if (id === "ceres" || id === "diana") return this.alt[id];
+    return id === "apollo" || id === "mercury" || id === "bacchus" ? this.variant[id] : 0;
   }
 
-  /** Choose a take. Loads it if needed; it comes in at the next bar. */
+  /** Choose a take. Loads it if needed; it comes in at the next bar line. */
   async setTake(id: PartId, index: number) {
-    const n = this.takes(id).length;
+    if (id === "ceres" || id === "diana") return this.setAlt(id, index);
+    if (id !== "apollo" && id !== "mercury" && id !== "bacchus") return;
+    const list = this.takeLists[id];
+    const n = list?.length ?? 0;
+    if (!n) {
+      this.variant[id] = index;
+      return;
+    }
     this.variant[id] = ((index % n) + n) % n;
-    const loop = this.loopTakes[id]?.[this.variant[id]];
-    if (loop && !loop.buf) await this.fetchLoop(loop);
-    const at = this.cutLoopAtNextBar(id);
-    if (id === "apollo") this.followChords(loop, at);
+    const take = list![this.variant[id]];
+    await this.fetchTake(take);
+    if (list![this.variant[id]] !== take) return; // changed again while loading
+    const at = this.swapAtNextBar(id);
+    if (id === "apollo") this.followChords(take, at);
   }
 
-  private async loadLoops(id: PartId, url: string) {
-    try {
-      const list = (await (await fetch(url)).json()) as LoopTake[];
-      this.loopTakes[id] = list;
-      if (this.variant[id] >= this.takes(id).length) this.variant[id] = 0;
-      const first = list[this.variant[id]];
-      if (id === "apollo") this.followChords(first, 0);
-      if (first) await this.fetchLoop(first);
-      this.onTakes?.();
-    } catch {
-      this.loopTakes[id] = [];
+  /** Ceres' voice or Diana's reader: Ceres changes at the next bar line, Diana at the next beat. */
+  private async setAlt(id: "ceres" | "diana", index: number) {
+    const n = id === "ceres" ? this.harmony.length : this.narrations.length;
+    const i = n ? ((index % n) + n) % n : index;
+    this.alt[id] = i;
+    if (id === "ceres") {
+      await this.fetchHarmony(i);
+      if (this.alt.ceres !== i || !this.running) return;
+      const at = this.nextLine(BAR);
+      for (const h of this.ceresHeld) {
+        if (!h) continue;
+        h.voice.g.gain.cancelScheduledValues(at);
+        h.voice.g.gain.setTargetAtTime(0, at, 0.12);
+        h.end = 0;
+      }
+      this.ceresHeld = [];
+    } else {
+      await this.fetchNarration(i);
+      if (this.alt.diana !== i) return;
+      this.stopNarration();
+      if (this.parts.diana.on) this.dianaNext = this.nextLine(BEAT);
     }
   }
 
-  /** Called when a head's list of takes changes (the loops arrive). */
-  onTakes?: () => void;
+  /** The next bar line (or beat) from now, in audio time. */
+  private nextLine(unit: number) {
+    const now = this.ctx.currentTime;
+    if (now <= this.startTime) return this.startTime;
+    return this.startTime + Math.ceil((now - this.startTime + 0.001) / unit) * unit;
+  }
 
-  private async fetchLoop(loop: LoopTake) {
-    if (loop.buf || loop.loading) return loop.loading;
-    loop.loading = (async () => {
-      const data = await (await fetch("/heads-in-harmony/voices/" + loop.file)).arrayBuffer();
-      loop.buf = await this.ctx.decodeAudioData(data);
-      if (!loop.chords) loop.hits = findHits(loop.buf);
-    })();
-    return loop.loading;
+  private stopNarration() {
+    const v = this.dianaVoice;
+    if (!v) return;
+    const now = this.ctx.currentTime;
+    v.g.gain.cancelScheduledValues(now);
+    v.g.gain.setTargetAtTime(0, now, 0.15);
+    try {
+      v.src.stop(now + 0.8);
+    } catch {}
+    this.dianaVoice = null;
+  }
+
+  /** Ceres' voicings for a set of chords, worked out once. */
+  private arrangement(chords: Chord[]) {
+    let a = this.arrangements.get(chords);
+    if (!a) {
+      a = { voicings: voiceLead(chords) };
+      this.arrangements.set(chords, a);
+    }
+    return a;
   }
 
   /**
    * Apollo leads: the other parts follow the chords his choir take sings,
    * from bar line `at` (audio time) onwards.
    */
-  private followChords(loop: LoopTake | undefined, at: number) {
-    if (!loop?.chords) return;
-    const next = loop.chords.map(chordFromName);
+  private followChords(take: Take | undefined, at: number) {
+    if (!take?.chords) return;
+    const next = take.chords.map(chordFromName);
     if (at <= this.ctx.currentTime || !this.running) {
       this.chords = next;
       this.pendingChords = null;
@@ -422,49 +444,70 @@ export class Choir {
     return this.chords;
   }
 
-  private loopVoices: Record<string, { src: AudioBufferSourceNode; g: GainNode; start: number; end: number }[]> = {};
+  private currentTake(id: TakePart): (Take & { buf: AudioBuffer }) | undefined {
+    const take = this.takeLists[id]?.[this.variant[id]];
+    return take?.buf ? (take as Take & { buf: AudioBuffer }) : undefined;
+  }
 
-  /** Play one bar of a loop, its slice chosen by the song's bar. */
-  private loopBar(id: PartId, loop: LoopTake & { buf: AudioBuffer }, t: number, bar: number) {
-    const barLen = STEP * STEPS_PER_BAR;
-    const slot = bar % loop.bars;
-    const offset = slot * barLen;
+  /** Play one bar of a take, its slice chosen by the song's bar. */
+  private playBar(id: TakePart, take: Take & { buf: AudioBuffer }, t: number, bar: number) {
+    const slot = bar % take.bars;
+    const offset = slot * BAR;
     const fade = 0.006;
-    // The loop's last bar rings on into the next pass with the take's tail.
-    const tail = slot === loop.bars - 1 ? loop.tail ?? 0 : 0;
-    const dur = Math.min(barLen + fade * 2 + tail, loop.buf.duration - offset);
+    // The take's last bar rings on into the next pass with its tail.
+    const tail = slot === take.bars - 1 ? take.tail ?? 0 : 0;
+    const dur = Math.min(BAR + fade * 2 + tail, take.buf.duration - offset);
     const src = this.ctx.createBufferSource();
-    src.buffer = loop.buf;
+    src.buffer = take.buf;
     const g = this.ctx.createGain();
-    const level = loop.gain ?? 1;
+    const level = take.gain ?? 1;
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(level, t + fade);
     if (!tail) {
-      g.gain.setValueAtTime(level, t + barLen);
-      g.gain.linearRampToValueAtTime(0, t + barLen + fade);
+      g.gain.setValueAtTime(level, t + BAR);
+      g.gain.linearRampToValueAtTime(0, t + BAR + fade);
     }
     src.connect(g).connect(this.parts[id].gain);
     src.start(t, offset, dur);
-    const list = (this.loopVoices[id] ?? []).filter((v) => v.end > this.ctx.currentTime);
-    list.push({ src, g, start: t, end: t + dur });
-    this.loopVoices[id] = list;
-    for (const h of loop.hits ?? []) {
-      if (h.time >= offset && h.time < offset + barLen) this.say(t + h.time - offset, id, h.text);
-    }
-    if (id === "apollo") {
-      this.say(t + 0.05, id, slot % 2 ? "ooh" : "ahh");
-    }
+    this.voices[id] = this.voices[id].filter((v) => v.end > this.ctx.currentTime);
+    this.voices[id].push({ src, g, start: t, end: t + dur });
+  }
+
+  /** A take that arrives mid-bar starts at once, at the matching point in the bar. */
+  private joinMidBar(take: Take) {
+    if (!this.running || !take.buf) return;
+    const id = TAKE_PARTS.find((k) => this.takeLists[k]?.[this.variant[k]] === take);
+    if (!id) return;
+    const at = this.ctx.currentTime + 0.05;
+    const since = at - this.startTime;
+    if (since < 0) return;
+    const barIndex = Math.floor(since / BAR);
+    const into = since - barIndex * BAR;
+    const barStart = this.startTime + barIndex * BAR;
+    if (this.voices[id].some((v) => v.start <= at && v.end > at)) return;
+    if (BAR - into < 0.25) return;
+    const slot = (barIndex % BARS) % take.bars;
+    const src = this.ctx.createBufferSource();
+    src.buffer = take.buf;
+    const g = this.ctx.createGain();
+    const level = take.gain ?? 1;
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(level, at + 0.08);
+    g.gain.setValueAtTime(level, barStart + BAR);
+    g.gain.linearRampToValueAtTime(0, barStart + BAR + 0.006);
+    src.connect(g).connect(this.parts[id].gain);
+    src.start(at, slot * BAR + into, BAR - into + 0.012);
+    this.voices[id].push({ src, g, start: at, end: barStart + BAR + 0.012 });
   }
 
   /** Swap takes at the next bar line. Returns that bar line's time. */
-  private cutLoopAtNextBar(id: PartId) {
+  private swapAtNextBar(id: TakePart) {
     const now = this.ctx.currentTime;
     if (!this.running) return 0;
-    const barLen = STEP * STEPS_PER_BAR;
     const since = Math.max(0, now - this.startTime);
-    const nextBar = this.startTime + Math.ceil((since + 0.001) / barLen) * barLen;
-    // Bars already scheduled to start at or after the next bar line belong to the old take.
-    for (const v of this.loopVoices[id] ?? []) {
+    const nextBar = this.startTime + Math.ceil((since + 0.001) / BAR) * BAR;
+    // Bars already scheduled from the next bar line on belong to the old take.
+    for (const v of this.voices[id]) {
       if (v.end <= now || v.start < nextBar - 0.001) continue;
       v.g.gain.cancelScheduledValues(now);
       v.g.gain.setValueAtTime(0, now);
@@ -473,36 +516,19 @@ export class Choir {
       } catch {}
     }
     // If the next bar was already scheduled, schedule it again with the new take.
-    const loop = this.loopTakes[id]?.[this.variant[id]];
-    if (loop?.buf && this.nextTime > nextBar + 0.001) {
-      const bar = Math.round((nextBar - this.startTime) / barLen) % BARS;
-      this.loopBar(id, loop as LoopTake & { buf: AudioBuffer }, nextBar, bar);
+    const take = this.currentTake(id);
+    if (take && this.nextTime > nextBar + 0.001) {
+      const bar = Math.round((nextBar - this.startTime) / BAR) % BARS;
+      this.playBar(id, take, nextBar, bar);
     }
     return nextBar;
   }
 
-  private async loadSamples() {
-    try {
-      const base = "/heads-in-harmony/voices/";
-      const man = (await (await fetch(base + "voices.json")).json()) as Record<string, SampleInfo | string>;
-      const entries = Object.entries(man).filter((e): e is [string, SampleInfo] => typeof e[1] === "object");
-      const loaded = await Promise.all(
-        entries.map(async ([name, info]) => {
-          const data = await (await fetch(base + info.file)).arrayBuffer();
-          const buf = await this.ctx.decodeAudioData(data);
-          return [name, { ...info, buf }] as const;
-        }),
-      );
-      // Synth notes already scheduled finish on their own; new notes use samples.
-      this.samples = Object.fromEntries(loaded);
-    } catch {
-      // Keep the synth voices.
-    }
-  }
+  // ---- samples -----------------------------------------------------------
 
   /** Play a sample retuned to `midi` (0 = as recorded), looping its steady part if it has one. */
   private sample(name: string, t: number, dur: number, midi: number, out: AudioNode, level: number, attack = 0.005, release = 0.08, rate = 1, natural = false) {
-    const sm = this.samples?.[name];
+    const sm = this.samples[name];
     if (!sm) return;
     const src = this.ctx.createBufferSource();
     src.buffer = sm.buf;
@@ -527,24 +553,53 @@ export class Choir {
   }
 
   /**
+   * Sing a note from a voice recorded at a few pitches: the nearest recording,
+   * retuned, its steady stretch looped. `glideFrom` slides in from the last
+   * note like a singer's legato; `natural` keeps the singer's own onset.
+   */
+  private sing(set: Sample[], t: number, dur: number, midi: number, out: AudioNode, level: number, attack: number, release: number, glideFrom?: number, natural = false): Voice | undefined {
+    if (!set.length) return;
+    const sm = set.reduce((a, b) => (Math.abs((b.midi ?? 0) - midi) < Math.abs((a.midi ?? 0) - midi) ? b : a));
+    const src = this.ctx.createBufferSource();
+    src.buffer = sm.buf;
+    if (sm.loopStart !== undefined && sm.loopEnd !== undefined) {
+      src.loop = true;
+      src.loopStart = sm.loopStart;
+      src.loopEnd = sm.loopEnd;
+    }
+    const rate = (m: number) => Math.pow(2, (m - (sm.midi ?? m)) / 12);
+    src.playbackRate.setValueAtTime(rate(glideFrom ?? midi), t);
+    if (glideFrom !== undefined && glideFrom !== midi) src.playbackRate.exponentialRampToValueAtTime(rate(midi), t + 0.14);
+    const g = this.ctx.createGain();
+    const peak = level * (sm.gain ?? 1);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(peak, t + attack);
+    g.gain.setValueAtTime(peak, t + dur);
+    g.gain.setTargetAtTime(0, t + dur, release / 3);
+    src.connect(g).connect(out);
+    src.start(t, natural ? 0 : Math.max(0, (sm.loopStart ?? 0) - 0.05));
+    src.stop(t + dur + release * 2);
+    return { src, g, start: t, end: t + dur + release * 2 };
+  }
+
+  // ---- reverbs -----------------------------------------------------------
+
+  /**
    * Stone-cathedral impulse: 25 ms pre-delay, sparse early reflections, then a
    * dense stereo tail whose highs die faster than its lows (about 6.5 s RT60).
    */
   private cathedralImpulse() {
     const rate = this.ctx.sampleRate;
-    const seconds = 7;
-    const len = Math.floor(rate * seconds);
+    const len = Math.floor(rate * 7);
     const buf = this.ctx.createBuffer(2, len, rate);
     const pre = Math.floor(rate * 0.025);
     const rt60 = 6.5;
     for (let c = 0; c < 2; c++) {
       const ch = buf.getChannelData(c);
-      // Early reflections off the nave walls.
       for (let k = 0; k < 14; k++) {
         const at = pre + Math.floor(rate * (0.008 + Math.random() * 0.09));
         ch[at] += (Math.random() < 0.5 ? -1 : 1) * (0.5 - k * 0.025);
       }
-      // Tail: bright noise decaying fast, dark (smoothed) noise decaying slowly.
       let dark = 0;
       for (let i = pre; i < len; i++) {
         const t = (i - pre) / rate;
@@ -559,7 +614,7 @@ export class Choir {
     return buf;
   }
 
-  private impulse(seconds: number, decay: number) {
+  private roomImpulse(seconds: number, decay: number) {
     const rate = this.ctx.sampleRate;
     const len = Math.floor(rate * seconds);
     const buf = this.ctx.createBuffer(2, len, rate);
@@ -577,7 +632,63 @@ export class Choir {
   }
 
   get activeCount() {
-    return PART_IDS.filter((id) => this.parts[id].on).length;
+    return PART_IDS.filter((id) => this.parts[id].on).length + (Object.values(this.extras).filter((e) => e.on).length);
+  }
+
+  isExtraOn(id: Extra) {
+    return this.extras[id].on;
+  }
+
+  /** Ring the sleigh bells or sound the horns (or quiet them); they come in on the next beat. */
+  async setExtra(id: Extra, on: boolean) {
+    if (this.ctx.state !== "running") await this.ctx.resume();
+    const e = this.extras[id];
+    if (e.on === on) return;
+    e.on = on;
+    const at = this.fade(e.gain, on, e.level, id === "horns" ? 0.7 : 0.18);
+    if (id === "horns") this.soundHorns(on, at);
+  }
+
+  /**
+   * The horns swell in on the beat and hold their chord for as long as they're
+   * on: the recording's own swell, then its steady middle, looped. Quieting
+   * them lets the chord die away down the nave.
+   */
+  private soundHorns(on: boolean, at: number) {
+    const old = this.hornSrc;
+    this.hornSrc = null;
+    if (old) {
+      try {
+        old.stop(on ? at + 0.05 : at + 4);
+      } catch {}
+    }
+    const chord = this.hornChord;
+    if (!on || !chord) return;
+    const src = this.ctx.createBufferSource();
+    src.buffer = chord.buf;
+    src.loop = true;
+    src.loopStart = chord.loopStart;
+    src.loopEnd = chord.loopEnd;
+    const g = this.ctx.createGain();
+    g.gain.value = chord.gain ?? 1;
+    src.connect(g).connect(this.extras.horns.gain);
+    src.start(at);
+    this.hornSrc = src;
+  }
+
+  /** Bring a channel in on the next beat, or let it go now; stop the clock when all are quiet. */
+  private fade(g: GainNode, on: boolean, level: number, release = 0.18): number {
+    const now = this.ctx.currentTime;
+    if (on && !this.running) this.start();
+    const beat = STEP * 4;
+    const sinceStart = Math.max(0, now - this.startTime);
+    const at = on ? Math.max(now + 0.02, this.startTime + Math.ceil(sinceStart / beat) * beat) : now;
+    g.gain.cancelScheduledValues(now);
+    g.gain.setValueAtTime(g.gain.value, now);
+    g.gain.setTargetAtTime(on ? level : 0, at, on ? 0.05 : release);
+    if (!on && this.activeCount === 0) this.stopAt = now + Math.max(1.5, release * 5);
+    if (on) this.stopAt = 0;
+    return at;
   }
 
   /** Position in the loop, 0..1, for the playhead. */
@@ -588,7 +699,7 @@ export class Choir {
     return (t / (STEP * LOOP_STEPS)) % 1;
   }
 
-  /** Smoothed loudness of a part, roughly 0..1, for the animation. */
+  /** Loudness of a part, roughly 0..1, for the animation. */
   level(id: PartId, buf: Float32Array<ArrayBuffer>) {
     const a = this.parts[id].analyser;
     a.getFloatTimeDomainData(buf);
@@ -602,17 +713,13 @@ export class Choir {
     const p = this.parts[id];
     if (p.on === on) return;
     p.on = on;
-    const now = this.ctx.currentTime;
-    if (on && !this.running) this.start();
     // Enter on the next beat so a new voice lands in time.
-    const beat = STEP * 4;
-    const sinceStart = Math.max(0, now - this.startTime);
-    const at = on ? Math.max(now + 0.02, this.startTime + Math.ceil(sinceStart / beat) * beat) : now;
-    p.gain.gain.cancelScheduledValues(now);
-    p.gain.gain.setValueAtTime(p.gain.gain.value, now);
-    p.gain.gain.setTargetAtTime(on ? p.level : 0, at, on ? 0.05 : 0.18);
-    if (!on && this.activeCount === 0) this.stopAt = now + 1.5;
-    if (on) this.stopAt = 0;
+    this.fade(p.gain, on, p.level);
+    if (id === "diana") {
+      // Diana begins her blessing on the next beat, and from the top when woken again.
+      this.stopNarration();
+      this.dianaNext = on ? this.nextLine(BEAT) : null;
+    }
   }
 
   private start() {
@@ -626,8 +733,6 @@ export class Choir {
     this.running = false;
     if (this.timer !== null) window.clearInterval(this.timer);
     this.timer = null;
-    const t = this.ctx.currentTime;
-    for (const v of [this.lead, this.bass, ...this.pad, ...this.drone]) v.note(t, 0.01, 0, 0.01, 0.1);
   }
 
   private tick() {
@@ -643,277 +748,87 @@ export class Choir {
     }
   }
 
-  private say(time: number, part: PartId, text: string) {
-    if (!this.parts[part].on) return;
-    this.syllables.push({ time, part, text });
-    if (this.syllables.length > 60) this.syllables.splice(0, this.syllables.length - 60);
-  }
-
   // ---- the parts ---------------------------------------------------------
 
   private schedule(step: number, t: number) {
     const bar = Math.floor(step / STEPS_PER_BAR);
     const s = step % STEPS_PER_BAR;
-    const chord = this.chordsAt(t)[bar];
+    const chords = this.chordsAt(t);
 
-    // Apollo: a choir take, bar by bar; the written melody until one loads.
-    const choir = this.loopTakes.apollo?.[this.variant.apollo];
-    if (choir?.buf) {
-      if (s === 0) this.loopBar("apollo", choir as LoopTake & { buf: AudioBuffer }, t, bar);
-    } else for (const [b, st, dur, midi, v, syl] of MELODY) {
-      if (b !== bar || st !== s) continue;
-      const len = dur * STEP;
-      this.lead.vowel(t, "u", 0);
-      this.lead.vowel(t + 0.05, v, 0.08);
-      this.say(t, "apollo", syl);
-      if (this.samples) {
-        this.sample(v === "a" ? "lead_lah" : "lead_loo", t, len, midi + LEAD_OCTAVE, this.parts.apollo.gain, 0.9, 0.03, 0.12);
-        continue;
-      }
-      this.lead.pitch(t, midi + LEAD_OCTAVE, 0.025);
-      this.lead.note(t, len, 0.9, 0.05, 0.1);
-    }
-
-    // Ceres: "ooh" swelling to "wah" mid-bar
-    if (s === 0 || (s === 8 && chord.pad2)) {
-      const notes = s === 8 && chord.pad2 ? chord.pad2 : chord.pad;
-      const len = (s === 0 && !chord.pad2 ? 16 : 8) * STEP;
-      if (this.samples) {
-        // "ooh" opening to "wah" mid-bar: a lowpass that opens and closes.
-        const lp = this.ctx.createBiquadFilter();
-        lp.type = "lowpass";
-        lp.Q.value = 3;
-        lp.frequency.setValueAtTime(800, t);
-        if (!chord.pad2) {
-          lp.frequency.setTargetAtTime(3400, t + 8 * STEP, 0.05);
-          lp.frequency.setTargetAtTime(900, t + 12 * STEP, 0.25);
-        }
-        lp.connect(this.parts.ceres.gain);
-        notes.forEach((m, i) => this.sample("pad", t + i * 0.012, len, m, lp, 0.42, 0.14, 0.3));
-        this.say(t, "ceres", "ooh");
-        return this.scheduleRest(step, t, bar, s, chord);
-      }
-      this.pad.forEach((v, i) => {
-        v.pitch(t, notes[i], 0.06);
-        v.vowel(t, "u", 0.05);
-        v.note(t, len, 0.75, 0.18, 0.25);
-      });
-      this.say(t, "ceres", "ooh");
-    }
-    if (s === 8 && !chord.pad2) {
-      if (this.samples) this.say(t, "ceres", "wah");
-      else this.pad.forEach((v) => {
-        v.vowel(t, "a", 0.12);
-        v.vowel(t + 4 * STEP, "u", 0.3);
-      });
-      if (!this.samples) this.say(t, "ceres", "wah");
-    }
-    this.scheduleRest(step, t, bar, s, chord);
-  }
-
-  private scheduleRest(step: number, t: number, bar: number, s: number, chord: Chord) {
-    void step;
-    const sm = this.samples;
-
-    // Mercury: an ElevenLabs loop, played one bar at a time in step with the
-    // song, or the one-shot kit (the last take).
-    const loop = this.loopTakes.mercury?.[this.variant.mercury];
-    if (loop) {
-      if (s === 0 && loop.buf) this.loopBar("mercury", loop as LoopTake & { buf: AudioBuffer }, t, bar);
-    } else if (this.parts.mercury.on) {
-      const ch = (bar === BARS - 1 ? FILL : GROOVE)[s];
-      if (sm) {
-        if (ch === "k") {
-          this.sample("kick", t, 0.3, 0, this.parts.mercury.gain, 1);
-          this.kick(t, 0.45);
-        } else if (ch === "s") this.sample("snare", t, 0.25, 0, this.parts.mercury.gain, 0.8);
-        else if (ch === "h") this.sample("hat", t, 0.12, 0, this.parts.mercury.gain, 0.42 + Math.random() * 0.1);
-        else if (ch === "o") this.sample("hat_open", t, 0.3, 0, this.parts.mercury.gain, 0.45);
-      }
-      if (ch === "k") {
-        if (!sm) this.kick(t);
-        if (s === 0 || s === 10) this.say(t, "mercury", "b");
-      } else if (ch === "s") {
-        if (!sm) this.snare(t);
-        if (s === 4 || s === 12) this.say(t, "mercury", "k");
-      } else if (ch === "h") {
-        if (!sm) this.hat(t, 0.035);
-      } else if (ch === "o") {
-        if (!sm) this.hat(t, 0.16);
-        this.say(t, "mercury", "tss");
+    // Apollo, Mercury and Bacchus: their takes, one bar at a time, in step with the song.
+    if (s === 0) {
+      for (const id of TAKE_PARTS) {
+        const take = this.currentTake(id);
+        if (take) this.playBar(id, take, t, bar);
       }
     }
 
-    // Minerva: "Om" every two bars, "ah" in between, whistle sweeping overtones
-    if (s === 0 && bar % 2 === 0) {
-      const len = 32 * STEP;
-      if (sm) {
-        this.sample("chant", t, len, 38, this.droneBus, 0.85, 0.25, 0.7, 1, true);
-        this.sample("chant", t + 0.06, len, 45, this.droneBus, 0.38, 0.4, 0.7, 1, true);
-      } else this.drone.forEach((v, i) => {
-        v.vowel(t, "o", 0.2);
-        v.vowel(t + 12 * STEP, "a", 1.2);
-        v.vowel(t + 24 * STEP, "m", 0.8);
-        v.note(t + i * 0.05, len, 0.9, 0.5, 0.6);
-      });
-      // overtone melody: harmonics 6, 8, 9, 10, 12 of D2
-      const harmonics = [8, 9, 10, 12, 10, 9, 8, 6];
-      const f = this.whistle.frequency;
-      harmonics.forEach((h, i) => f.setTargetAtTime(mtof(38) * h, t + i * 4 * STEP, 0.25));
-      this.say(t, "minerva", "Om");
-    }
-    if (s === 0 && bar % 2 === 1) this.say(t + 4 * STEP, "minerva", "aah");
+    const arr = this.arrangement(chords);
 
-    // Bacchus: root, fifth, then a "ba-dom" pickup
-    const fifth = chord.root + 7 > 52 ? chord.root - 5 : chord.root + 7;
-    const bassLine: [number, number, number, string][] = [
-      [0, 6, chord.root, "bom"],
-      [8, 3, fifth, "bom"],
-      [12, 2, chord.root, "ba"],
-      [14, 2, fifth, "dom"],
-    ];
-    for (const [st, dur, midi, syl] of bassLine) {
-      if (st !== s) continue;
-      const len = dur * STEP;
-      if (sm) {
-        this.sample("bass", t, len, midi, this.parts.bacchus.gain, 1, 0.005, 0.07);
-        this.say(t, "bacchus", syl);
-        continue;
-      }
-      this.bass.vowel(t, "m", 0);
-      this.bass.vowel(t + 0.03, "o", 0.06);
-      this.bass.vowel(t + len * 0.7, "m", 0.08);
-      this.bass.pitch(t, midi, 0.012);
-      this.bass.note(t, len, 1, 0.015, 0.1);
-      this.say(t, "bacchus", syl);
+    // The wreath's sleigh bells: a four-bar loop, one bar at a time.
+    const sleigh = this.samples.sleigh;
+    if (s === 0 && sleigh) {
+      const offset = (bar % 4) * BAR;
+      const src = this.ctx.createBufferSource();
+      src.buffer = sleigh.buf;
+      const g = this.ctx.createGain();
+      const level = sleigh.gain ?? 1;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(level, t + 0.006);
+      g.gain.setValueAtTime(level, t + BAR);
+      g.gain.linearRampToValueAtTime(0, t + BAR + 0.006);
+      src.connect(g).connect(this.extras.bells.gain);
+      src.start(t, offset, Math.min(BAR + 0.012, sleigh.buf.duration - offset));
     }
 
-    // Diana: sleigh bells on the eighths, glockenspiel stars on chord tones
-    if (this.parts.diana.on) {
-      if (s % 2 === 0) {
-        const acc = s % 4 === 0 ? 1 : 0.55;
-        if (sm) this.sample("bells", t, 0.5, 0, this.parts.diana.gain, 0.7 * acc, 0.002, 0.05, 0.96 + Math.random() * 0.08);
-        else this.bells(t, acc);
-      }
-      if (s === 6) this.say(t, "diana", "jingle");
-      const sparkle = [0, 3, 6, 10];
-      const k = sparkle.indexOf(s);
-      if (k >= 0 && (bar % 2 === 0 || k < 2)) {
-        const tones = [...chord.pad, chord.pad[0] + 12];
-        const m = tones[(k + bar) % tones.length] + 12;
-        if (sm) this.sample("glock", t, 1.6, m, this.parts.diana.gain, 0.5, 0.002, 0.1);
-        else this.glock(t, m + 12);
-        if (k === 0) this.say(t, "diana", "✶");
+    // Ceres: three voices hold Apollo's harmony. A voice whose note carries on
+    // into the next chord keeps singing; the others glide to their new notes.
+    const set = this.harmony[this.alt.ceres]?.loaded;
+    if (s === 0 && set) {
+      const octave = this.harmony[this.alt.ceres].octave;
+      this.holdChord(this.ceresHeld, set, arr.voicings, bar, t, this.parts.ceres.gain, 0.55, 0.25, 0.6, octave);
+    }
+
+    // Minerva: one whole recorded "Om" every two bars, tuned to D. Each breath
+    // rings out under the start of the next, like monks chanting in turn.
+    if (s === 0 && bar % 2 === 0 && this.samples.om) {
+      this.sample("om", t, this.samples.om.buf.duration, 38, this.droneBus, 1, 0.03, 0.5, 1, true);
+    }
+
+    // Diana: her blessing, from the beat she was woken on, then every time round.
+    if (s % 4 === 0 && this.parts.diana.on && this.dianaNext !== null && t >= this.dianaNext - 0.001) {
+      const n = this.narrations[this.alt.diana];
+      if (n?.buf) {
+        const src = this.ctx.createBufferSource();
+        src.buffer = n.buf;
+        const g = this.ctx.createGain();
+        src.connect(g).connect(this.parts.diana.gain);
+        src.start(t);
+        this.dianaVoice = { src, g, start: t, end: t + n.buf.duration };
+        this.dianaNext = t + BARS * BAR;
       }
     }
   }
 
-  // ---- percussion --------------------------------------------------------
-
-  private noiseBurst(t: number, dur: number, out: AudioNode, level: number, offset = Math.random()) {
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.noise;
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(level, t);
-    g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
-    src.connect(g).connect(out);
-    src.start(t, offset, dur + 0.02);
-    return g;
-  }
-
-  private kick(t: number, level = 1) {
-    const ctx = this.ctx;
-    const out = this.parts.mercury.gain;
-    const o = ctx.createOscillator();
-    o.frequency.setValueAtTime(130, t);
-    o.frequency.exponentialRampToValueAtTime(44, t + 0.12);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(level, t + 0.004);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
-    o.connect(g).connect(out);
-    o.start(t);
-    o.stop(t + 0.3);
-    // lips: a short low "b" puff
-    const lp = ctx.createBiquadFilter();
-    lp.type = "lowpass";
-    lp.frequency.value = 900;
-    lp.connect(out);
-    if (level >= 1) this.noiseBurst(t, 0.03, lp, 0.35);
-  }
-
-  private snare(t: number) {
-    const ctx = this.ctx;
-    const out = this.parts.mercury.gain;
-    const bp = ctx.createBiquadFilter();
-    bp.type = "bandpass";
-    bp.frequency.value = 2100;
-    bp.Q.value = 0.9;
-    bp.connect(out);
-    this.noiseBurst(t, 0.16, bp, 0.9);
-    const hp = ctx.createBiquadFilter();
-    hp.type = "highpass";
-    hp.frequency.value = 4500;
-    hp.connect(out);
-    this.noiseBurst(t + 0.01, 0.09, hp, 0.35);
-    const o = ctx.createOscillator();
-    o.type = "triangle";
-    o.frequency.setValueAtTime(240, t);
-    o.frequency.exponentialRampToValueAtTime(150, t + 0.06);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.5, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
-    o.connect(g).connect(out);
-    o.start(t);
-    o.stop(t + 0.1);
-  }
-
-  private hat(t: number, dur: number) {
-    const hp = this.ctx.createBiquadFilter();
-    hp.type = "highpass";
-    hp.frequency.value = 7200;
-    hp.connect(this.parts.mercury.gain);
-    this.noiseBurst(t, dur, hp, 0.32);
-  }
-
-  private bells(t: number, accent: number) {
-    const ctx = this.ctx;
-    const out = this.parts.diana.gain;
-    const filters = [5200, 6900, 8800, 10600].map((f) => {
-      const b = ctx.createBiquadFilter();
-      b.type = "bandpass";
-      b.frequency.value = f * (0.98 + Math.random() * 0.04);
-      b.Q.value = 22;
-      b.connect(out);
-      return b;
+  /**
+   * Sing a voiced chord with sustained voices: a voice whose note carries on
+   * into the next chord keeps sounding; the others glide to their new notes.
+   */
+  private holdChord(held: Held[], set: Sample[], voicings: number[][], bar: number, t: number, out: AudioNode, level: number, attack: number, release: number, shift = 0) {
+    voicings[bar].forEach((m0, i) => {
+      const m = m0 + shift;
+      const h = held[i];
+      if (h && h.midi === m && h.end > t + 0.2) return;
+      let bars = 1;
+      if (!this.pendingChords) while (bars < 4 && voicings[(bar + bars) % BARS][i] === m0) bars++;
+      const from = h && h.end > t - 0.01 ? h.midi : undefined;
+      const voice = this.sing(set, t + i * 0.02, bars * BAR, m, out, level, attack, release, from);
+      if (voice) held[i] = { midi: m, end: t + bars * BAR, voice };
     });
-    const hits = 5;
-    for (let i = 0; i < hits; i++) {
-      const at = t + i * 0.011 + Math.random() * 0.008;
-      this.noiseBurst(at, 0.09 + Math.random() * 0.06, filters[i % filters.length], 1.6 * accent * (1 - i / (hits + 2)));
-    }
-  }
-
-  private glock(t: number, midi: number) {
-    const ctx = this.ctx;
-    const out = this.parts.diana.gain;
-    const f = mtof(midi);
-    for (const [ratio, amp, dec] of [[1, 0.5, 1.4], [2.76, 0.18, 0.5], [5.4, 0.07, 0.25]] as const) {
-      const o = ctx.createOscillator();
-      o.frequency.value = f * ratio;
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(amp, t + 0.003);
-      g.gain.exponentialRampToValueAtTime(0.0005, t + dec);
-      o.connect(g).connect(out);
-      o.start(t);
-      o.stop(t + dec + 0.05);
-    }
   }
 
   dispose() {
     this.halt();
-    for (const v of [this.lead, this.bass, ...this.pad, ...this.drone]) v.stop();
     void this.ctx.close();
   }
 }

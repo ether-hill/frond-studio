@@ -28,7 +28,7 @@ export const PERSONAL_PROJECTS: PersonalProject[] = [
     title: "Heads in Harmony",
     kicker: "SEASON'S GREETINGS · INTERACTIVE CHOIR",
     summary:
-      "The six stone gods of Amsterdam's House with the Heads become a holiday choir. Wake each head to add its part: lead, ooh-wah harmony, beatbox, ancient chant, barbershop bass and sleigh bells. Every voice fits every other. Come together, make harmony for all.",
+      "The six stone gods of Amsterdam's House with the Heads become a holiday choir. Wake each head to add its part: angelic choir, harmony, world percussion, ancient chant, opera tenor and a spoken blessing, with sleigh bells and heavenly horns. Happy Holidays from the Embassy of the Free Mind.",
     year: "2026",
     tags: ["Web Audio", "Interactive", "Holiday"],
     href: "/projects/heads-in-harmony",

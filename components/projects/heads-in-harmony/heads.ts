@@ -9,7 +9,7 @@ export type Head = {
   img: string;
   /** Image aspect (width / height). */
   aspect: number;
-  /** Mouth centre and width, as fractions of the image. */
+  /** Mouth centre and width, as fractions of the image (where syllables float from). */
   mouth: { x: number; y: number; w: number };
   disc: string;
   ink: string;
@@ -36,7 +36,7 @@ export const HEADS: Head[] = [
   {
     id: "ceres",
     name: "Ceres",
-    part: "Ooh-wah harmony",
+    part: "Harmony",
     domain: "the harvest",
     img: "/heads-in-harmony/ceres.webp",
     aspect: 447 / 760,
@@ -49,7 +49,7 @@ export const HEADS: Head[] = [
   {
     id: "mercury",
     name: "Mercury",
-    part: "Beatbox",
+    part: "World percussion",
     domain: "messengers and travellers",
     img: "/heads-in-harmony/mercury.webp",
     aspect: 432 / 760,
@@ -75,7 +75,7 @@ export const HEADS: Head[] = [
   {
     id: "bacchus",
     name: "Bacchus",
-    part: "Barbershop bass",
+    part: "Opera tenor",
     domain: "wine and feasting",
     img: "/heads-in-harmony/bacchus.webp",
     aspect: 437 / 760,
@@ -88,7 +88,7 @@ export const HEADS: Head[] = [
   {
     id: "diana",
     name: "Diana",
-    part: "Sleigh bells & stars",
+    part: "The blessing",
     domain: "the moon and the hunt",
     img: "/heads-in-harmony/diana.webp",
     aspect: 423 / 760,
@@ -98,14 +98,4 @@ export const HEADS: Head[] = [
     drop: -0.1,
     key: "6",
   },
-];
-
-export const ENSEMBLE = [
-  "Six old voices, waiting.",
-  "One voice.",
-  "A duet.",
-  "A trio.",
-  "A quartet.",
-  "Nearly everyone.",
-  "Harmony for all.",
 ];

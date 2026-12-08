@@ -1,0 +1,9 @@
+{
+ "_source": "ElevenLabs sound effects (v3): two horn-section takes of one D major chord, layered and looped",
+ "chord": {
+  "file": "horns/chord.mp3",
+  "loopStart": 3.0,
+  "loopEnd": 17.0,
+  "gain": 0.804
+ }
+}

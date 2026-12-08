@@ -2,37 +2,43 @@
  {
   "file": "mercury/loop1.wav",
   "bars": 4,
-  "gain": 1.821,
-  "take": 1
+  "gain": 1.0,
+  "take": 1,
+  "label": "Africa"
  },
  {
   "file": "mercury/loop2.wav",
   "bars": 4,
-  "gain": 1.461,
-  "take": 2
+  "gain": 1.0,
+  "take": 2,
+  "label": "Darbuka"
  },
  {
   "file": "mercury/loop3.wav",
   "bars": 4,
-  "gain": 1.907,
-  "take": 3
+  "gain": 1.0,
+  "take": 3,
+  "label": "Hand drums"
  },
  {
   "file": "mercury/loop4.wav",
   "bars": 4,
-  "gain": 0.994,
-  "take": 4
+  "gain": 1.0,
+  "take": 4,
+  "label": "Kecak"
  },
  {
   "file": "mercury/loop5.wav",
   "bars": 4,
-  "gain": 1.04,
-  "take": 5
+  "gain": 1.0,
+  "take": 5,
+  "label": "Samba"
  },
  {
   "file": "mercury/loop6.wav",
   "bars": 4,
-  "gain": 1.165,
-  "take": 6
+  "gain": 1.0,
+  "take": 6,
+  "label": "Tabla"
  }
 ]

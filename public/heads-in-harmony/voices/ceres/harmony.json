@@ -1,0 +1,58 @@
+[
+ {
+  "take": 1,
+  "label": "Ooh",
+  "octave": 0,
+  "samples": [
+   {
+    "file": "ceres/ooh_ds4.wav",
+    "midi": 63.59,
+    "loopStart": 0.35,
+    "loopEnd": 3.95,
+    "gain": 0.474
+   },
+   {
+    "file": "ceres/ooh_ds5.wav",
+    "midi": 74.97,
+    "loopStart": 0.5,
+    "loopEnd": 4.9,
+    "gain": 0.449
+   }
+  ]
+ },
+ {
+  "take": 2,
+  "label": "Aah",
+  "octave": 0,
+  "samples": [
+   {
+    "file": "ceres/aah_g4.wav",
+    "midi": 67.55,
+    "loopStart": 0.35,
+    "loopEnd": 5.75,
+    "gain": 0.741
+   },
+   {
+    "file": "ceres/aah_a4.wav",
+    "midi": 69.93,
+    "loopStart": 0.6,
+    "loopEnd": 5.1,
+    "gain": 0.553
+   }
+  ]
+ },
+ {
+  "take": 3,
+  "label": "Men's ooh",
+  "octave": -12,
+  "samples": [
+   {
+    "file": "ceres/men_gs3.wav",
+    "midi": 56.41,
+    "loopStart": 0.8,
+    "loopEnd": 4.8,
+    "gain": 0.618
+   }
+  ]
+ }
+]
