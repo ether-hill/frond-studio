@@ -1,5 +1,6 @@
 "use client";
 
+import { createPortal } from "react-dom";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Cormorant_Garamond } from "next/font/google";
 import { Choir, PART_IDS, type PartId } from "./choir";
@@ -55,9 +56,283 @@ const isExtra = (i: Item): i is Extra => i === "bells" || i === "horns";
 const AUTO_TICK_MS = 6000;
 
 /** A falling flake: a soft dot, or now and then a small six-armed crystal. */
+/** How long the welcome card takes to fade away once play is pressed. */
+const INTRO_FADE_MS = 1400;
+
+// What floats in the air (experiment). Pick with ?air=.
+const AIRS = [
+  { id: "snow", label: "Snow" },
+  { id: "glitter", label: "Glitter" },
+  { id: "bokeh", label: "Glitter + bokeh" },
+  { id: "bokeh-page", label: "Bokeh in the page" },
+  { id: "breeze", label: "Bokeh on a breeze" },
+  { id: "fall", label: "Falling, light breeze" },
+  { id: "plume", label: "Glitter plume" },
+  { id: "gold", label: "Gold dust" },
+] as const;
+type AirId = (typeof AIRS)[number]["id"];
+
+/** The sun's angle from the vertical: shafts slant down to the right. */
+const SUN_SLOPE = Math.tan((22 * Math.PI) / 180);
+
+/** One speck of glitter: depth z (0 far, 1 near) sets size, speed and focus. */
+type Mote = { x: number; y: number; z: number; vx: number; vy: number; ph: number; tw: number; soft: boolean; age: number };
+
+function newMote(w: number, h: number, air: AirId, anywhere: boolean): Mote {
+  const z = Math.random();
+  const soft = air === "bokeh" || air === "bokeh-page" || air === "breeze" || air === "fall" ? Math.random() < 0.12 : air === "plume" ? Math.random() < 0.06 : false;
+  // The plume rises in a loose column through the middle of the window.
+  const y = anywhere ? Math.random() * h : air === "plume" ? h + 10 : -10;
+  // With sunlight, about a third of the dust gathers in the main shaft, as in
+  // a sunbeam through trees; the rest is spread about and mostly unlit.
+  const sunny = air === "bokeh" || air === "bokeh-page" || air === "breeze" || air === "fall";
+  const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
+  const x =
+    air === "plume"
+      ? w * (0.5 + (Math.random() + Math.random() + Math.random() - 1.5) * 0.28)
+      : sunny && Math.random() < 0.2
+        ? w * (0.36 + gauss() * 0.075) + y * SUN_SLOPE
+        : Math.random() * w;
+  return {
+    x,
+    y,
+    z,
+    vx: (Math.random() - 0.5) * 0.08,
+    vy: air === "plume" ? -(0.08 + z * 0.25) : air === "gold" ? 0.03 + z * 0.08 : 0.05 + z * 0.18,
+    ph: Math.random() * 6.28,
+    tw: 0.02 + Math.random() * 0.06,
+    soft,
+    age: 0,
+  };
+}
+
+/** Glitter: fine specks that drift and twinkle, a few near ones out of focus. */
+/**
+ * The breeze: a slow, smooth wind that changes across the stage and over
+ * time, so specks drift sideways, eddy and sometimes rise before settling.
+ */
+function breeze(x: number, y: number, t: number) {
+  const u = Math.sin(y * 0.0045 + t * 0.00021) * 0.3 + Math.sin((x + y) * 0.0021 - t * 0.00013) * 0.18;
+  const v = Math.cos(x * 0.0038 - t * 0.00017) * 0.22 + Math.sin((x - y) * 0.0027 + t * 0.00011) * 0.12 - 0.04;
+  return [u, v];
+}
+
+function drawAir(ctx: CanvasRenderingContext2D, motes: Mote[], air: AirId, w: number, h: number, lift: number, reduce: boolean, alpha = 1, move = true) {
+  const now = performance.now();
+  // A steady amount for the area: glitter is already everywhere when the page
+  // opens, and any speck added later appears in place, fading in, never in a batch.
+  const inPage = air === "bokeh-page" || air === "breeze" || air === "fall";
+  const target = reduce ? 0 : Math.round(Math.min(air === "plume" ? 260 : inPage ? 900 : 340, (w * h) / (inPage ? 1700 : 4200)));
+  const first = motes.length === 0;
+  while (motes.length < target) {
+    const m = newMote(w, h, air, true);
+    if (first) m.age = 999;
+    motes.push(m);
+  }
+  if (motes.length > target + 40) motes.length = target;
+  const warm = air === "gold";
+  // Sunlight: a few soft shafts slanting down from the upper left, drifting
+  // slowly; glitter inside a shaft catches the light.
+  const sunny = air === "bokeh" || air === "bokeh-page" || air === "breeze" || air === "fall";
+  const slope = SUN_SLOPE;
+  const shafts = sunny
+    ? [
+        // One broad main shaft and two thin ones, as through trees.
+        { c: 0.36, wd: 0.075, a: 1 },
+        { c: 0.6, wd: 0.03, a: 0.55 },
+        { c: 0.14, wd: 0.025, a: 0.4 },
+      ].map((sh, k) => ({ ...sh, c: sh.c + Math.sin(now * 0.00005 + k * 1.7) * 0.025, a: sh.a * (0.75 + 0.25 * Math.sin(now * 0.0002 + k)) }))
+    : [];
+  // Where a point sits across the shafts: 0 in shade, up to about 1 in the light.
+  const sunAt = (x: number, y: number) => {
+    if (!sunny) return 0;
+    const u = (x - y * slope) / w;
+    let v = 0;
+    for (const sh of shafts) v += sh.a * Math.exp(-(((u - sh.c) / sh.wd) ** 2));
+    return Math.min(1, v) * (1 - (y / h) * 0.5);
+  };
+  if (sunny) {
+    ctx.save();
+    for (const sh of shafts) {
+      const x0 = (sh.c - sh.wd * 1.8) * w;
+      const x1 = (sh.c + sh.wd * 1.8) * w;
+      const g = ctx.createLinearGradient(x0, 0, x1, 0);
+      g.addColorStop(0, "rgba(255,236,196,0)");
+      // The shaft itself is barely there; the dust in it shows the light.
+      g.addColorStop(0.5, `rgba(255,236,196,${0.06 * sh.a})`);
+      g.addColorStop(1, "rgba(255,236,196,0)");
+      // Slant the shaft and fade it towards the floor.
+      ctx.setTransform(ctx.getTransform().a, 0, ctx.getTransform().a * slope, ctx.getTransform().d, 0, 0);
+      ctx.fillStyle = g;
+      ctx.fillRect(x0, 0, x1 - x0, h);
+    }
+    ctx.restore();
+  }
+  ctx.globalCompositeOperation = "lighter";
+  ctx.globalAlpha = alpha;
+  for (let i = motes.length - 1; i >= 0; i--) {
+    const m = motes[i];
+    if (move) m.ph += m.tw * (1 + lift);
+    if (!move) {
+      // drawn a second time this frame (during the cross-fade): no motion
+    } else if (air === "breeze") {
+      // Drift with the wind, which near specks feel more; gravity is faint, so they hang about.
+      const [u, v] = breeze(m.x, m.y, now);
+      const k = 0.4 + m.z * 0.6;
+      m.x += m.vx + u * k;
+      m.y += m.vy * 0.35 + v * k;
+    } else if (air === "fall") {
+      // Falling as it should, with a light breeze nudging it sideways and
+      // now and then holding a speck up for a moment.
+      const [u, v] = breeze(m.x, m.y, now);
+      const k = 0.4 + m.z * 0.6;
+      m.x += m.vx + u * k * 0.45;
+      m.y += m.vy * 0.8 + Math.min(0, v) * k * 0.3;
+    } else {
+      m.x += m.vx + Math.sin(m.ph * 0.3) * 0.12 * (0.3 + m.z);
+      m.y += m.vy;
+    }
+    // Off one edge, back in at the opposite one, so the spread stays even.
+    if (!move) {
+      // positions already updated this frame
+    } else if (air !== "plume") {
+      if (m.y > h + 12) m.y -= h + 22;
+      else if (m.y < -12) m.y += h + 22;
+      if (m.x > w + 12) m.x -= w + 22;
+      else if (m.x < -12) m.x += w + 22;
+    } else if (m.y < -12 || m.x < -12 || m.x > w + 12) {
+      motes[i] = newMote(w, h, air, false);
+      continue;
+    }
+    if (move) m.age++;
+    const fade = Math.min(1, m.age / 90);
+    // Twinkle: mostly dim, a sharp flash now and then.
+    const s = (Math.sin(m.ph) + 1) / 2;
+    const flash = Math.pow(s, 6);
+    if (m.soft) {
+      const lit = sunAt(m.x, m.y);
+      const r = 4 + m.z * 9 + (sunny ? lit * 4 : 0);
+      const g = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, r);
+      // In the sun the bokeh glows; in the shade it nearly disappears.
+      const a = (sunny ? 0.09 + 0.06 * s + 0.3 * lit : 0.1 + 0.12 * s) * fade;
+      g.addColorStop(0, `rgba(235,240,255,${a})`);
+      g.addColorStop(0.6, `rgba(235,240,255,${a * 0.6})`);
+      g.addColorStop(1, "rgba(235,240,255,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, r, 0, Math.PI * 2);
+      ctx.fill();
+      continue;
+    }
+    // Just circles: size from depth, a little larger as it flashes.
+    const r = 0.35 + m.z * (warm ? 1.1 : 0.9) + flash * 0.5;
+    const lit = sunAt(m.x, m.y);
+    const base = 0.18 + 0.25 * m.z + flash * 0.6;
+    const a = (sunny ? base * (0.7 + 0.9 * lit) : base) * fade;
+    ctx.fillStyle = warm ? `rgba(255,214,140,${a})` : `rgba(240,245,255,${a})`;
+    ctx.beginPath();
+    ctx.arc(m.x, m.y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalCompositeOperation = "source-over";
+}
+
 type Flake = { x: number; y: number; r: number; vy: number; ph: number; crystal: boolean; spin: number; alpha: number };
 
-export default function HeadsInHarmony() {
+
+
+// What sits behind each head. The Embassy versions use its brand colours.
+const RINGS = [
+  { id: "eclipse", label: "Eclipse" },
+  { id: "efm", label: "Embassy colours" },
+  { id: "efm-eclipse", label: "Embassy eclipse" },
+] as const;
+type RingId = (typeof RINGS)[number]["id"];
+
+// How a head's circle answers while it sings. Pick with ?play=.
+const PLAYS = [
+  { id: "glow", label: "Glow" },
+  { id: "pulse", label: "Pulse" },
+  { id: "ripple", label: "Ripples" },
+  { id: "halo", label: "Turning halo" },
+  { id: "fill", label: "Fill with colour" },
+  { id: "still", label: "No change" },
+] as const;
+type PlayId = (typeof PLAYS)[number]["id"];
+
+const HOUSES = [
+  { id: "illustrated", label: "Illustrated street" },
+  { id: "street", label: "Street and canal" },
+  { id: "photo3", label: "Today's photo" },
+  { id: "photolines", label: "Today's photo, drawn" },
+  { id: "traced", label: "Traced from photo + winter trees" },
+  { id: "traced-vector", label: "Traced, as vector" },
+] as const;
+type HouseId = (typeof HOUSES)[number]["id"];
+
+
+export default function HeadsInHarmony({ to }: { to?: string | null } = {}) {
+  const [air, setAirState] = useState<AirId>("fall");
+  const airRef = useRef<AirId>(air);
+  airRef.current = air;
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("air");
+    if (q && AIRS.some((x) => x.id === q)) setAirState(q as AirId);
+  }, []);
+  const setAir = useCallback((id: AirId) => {
+    setAirState(id);
+    const url = new URL(window.location.href);
+    url.searchParams.set("air", id);
+    window.history.replaceState(null, "", url);
+  }, []);
+  const [ring, setRingState] = useState<RingId>("eclipse");
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("ring");
+    if (q && RINGS.some((x) => x.id === q)) setRingState(q as RingId);
+  }, []);
+  const setRing = useCallback((id: RingId) => {
+    setRingState(id);
+    const url = new URL(window.location.href);
+    url.searchParams.set("ring", id);
+    window.history.replaceState(null, "", url);
+  }, []);
+  const [play, setPlayState] = useState<PlayId>("glow");
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("play");
+    if (q && PLAYS.some((x) => x.id === q)) setPlayState(q as PlayId);
+  }, []);
+  const setPlay = useCallback((id: PlayId) => {
+    setPlayState(id);
+    const url = new URL(window.location.href);
+    url.searchParams.set("play", id);
+    window.history.replaceState(null, "", url);
+  }, []);
+  // The variants box starts folded on phones and tablets, open on wide screens.
+  const [variantsOpen, setVariantsOpen] = useState(false);
+  useEffect(() => setVariantsOpen(window.matchMedia("(min-width: 1100px)").matches), []);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  // The house in white line behind the choir: our SVG redraw, the original
+  // drawing as found (enlarged), or none. ?house=redrawn|original|off.
+  const [house, setHouseState] = useState<HouseId>("illustrated");
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("house");
+    if (q && HOUSES.some((x) => x.id === q)) setHouseState(q as HouseId);
+  }, []);
+  const setHouse = useCallback((id: HouseId) => {
+    setHouseState(id);
+    const url = new URL(window.location.href);
+    url.searchParams.set("house", id);
+    window.history.replaceState(null, "", url);
+  }, []);
+  // The whole page is night blue, not just the stage.
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty("--bg-0", "#13233b");
+    return () => {
+      root.style.removeProperty("--bg-0");
+    };
+  }, []);
   const choirRef = useRef<Choir | null>(null);
 
   const [on, setOn] = useState<Record<PartId, boolean>>(
@@ -91,6 +366,7 @@ export default function HeadsInHarmony() {
     loadManifest<VoiceSet[]>(MANIFESTS.ceres)
       .then((list) => setTakes((prev) => ({ ...prev, ceres: list.map((l) => l.label) })))
       .catch(() => {});
+    setTakes((prev) => ({ ...prev, minerva: ["Om", "Hildegard"] }));
     loadManifest<NarrationInfo[]>(MANIFESTS.diana)
       .then((list) => setTakes((prev) => ({ ...prev, diana: list.map((l) => l.label) })))
       .catch(() => {});
@@ -98,6 +374,7 @@ export default function HeadsInHarmony() {
 
   const stageRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const stageCanvasRef = useRef<HTMLCanvasElement>(null);
   const headRefs = useRef<Partial<Record<PartId, HTMLButtonElement>>>({});
   const countRef = useRef(0);
   countRef.current = count;
@@ -173,6 +450,23 @@ export default function HeadsInHarmony() {
     setAutoMix(false);
     ITEMS.forEach((i) => setItem(i, true));
   }, [setItem]);
+
+  // The welcome card shown on opening. Its play button is the first tap the
+  // browser needs before it allows sound, so it closes the card and starts
+  // every voice at once, Diana's blessing included.
+  const [intro, setIntro] = useState(true);
+  const introRef = useRef(true);
+  introRef.current = intro;
+  const [closing, setClosing] = useState(false);
+  const closingAtRef = useRef(0);
+  const begin = useCallback(() => {
+    if (closingAtRef.current) return;
+    closingAtRef.current = performance.now();
+    setClosing(true);
+    getChoir().swell(3);
+    playAll();
+    window.setTimeout(() => setIntro(false), INTRO_FADE_MS);
+  }, [playAll, getChoir]);
 
   /** Stop: everything quiet, auto-mix off. */
   const stopAll = useCallback(() => {
@@ -266,6 +560,9 @@ export default function HeadsInHarmony() {
     const buf = new Float32Array(512);
     const amps: Record<string, number> = {};
     const flakes: Flake[] = [];
+    const motes: Mote[] = [];
+    let lastAir: AirId = airRef.current;
+    let lastIntro = true;
     let pulse = 0;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const motion: Partial<Record<PartId, { bob: number; sway: number }>> = {};
@@ -323,6 +620,41 @@ export default function HeadsInHarmony() {
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
+      if (airRef.current !== lastAir) {
+        motes.length = 0;
+        lastAir = airRef.current;
+      }
+      // "In the page" airs draw on the stage's own canvas, behind the heads, and scroll with it.
+      // While the welcome card is open, the glitter floats over it on the window
+      // canvas; as the card fades, the same specks fade across to the stage,
+      // behind the heads (the stage fills the window, so they line up).
+      const closing = closingAtRef.current;
+      const cardShare = !introRef.current ? 0 : closing ? Math.max(0, 1 - (performance.now() - closing) / INTRO_FADE_MS) : 1;
+      lastIntro = cardShare > 0;
+      const inPage = (airRef.current === "bokeh-page" || airRef.current === "breeze" || airRef.current === "fall") && cardShare < 1;
+      const sc = stageCanvasRef.current;
+      const sctx = sc?.getContext("2d");
+      if (sc && sctx) {
+        const sw = stage.clientWidth;
+        const sh = stage.clientHeight;
+        if (sc.width !== Math.round(sw * dpr) || sc.height !== Math.round(sh * dpr)) {
+          sc.width = Math.round(sw * dpr);
+          sc.height = Math.round(sh * dpr);
+        }
+        sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        sctx.clearRect(0, 0, sw, sh);
+        if (inPage) {
+          drawAir(sctx, motes, airRef.current, sw, sh, pulse, reduce, 1 - cardShare, true);
+          if (cardShare > 0) drawAir(ctx, motes, airRef.current, sw, sh, pulse, reduce, cardShare, false);
+          ctx.globalAlpha = 1;
+          sctx.globalAlpha = 1;
+          return;
+        }
+      }
+      if (airRef.current !== "snow") {
+        drawAir(ctx, motes, airRef.current, w, h, pulse, reduce);
+        return;
+      }
       const target = reduce ? 0 : Math.round(Math.min(90, (w * h) / 26000) + countRef.current * 6);
       while (flakes.length < target) {
         const crystal = Math.random() < 0.28;
@@ -424,21 +756,8 @@ export default function HeadsInHarmony() {
       </svg>
       <div className={s.panel}>
         <div className={s.oval}>
-          {/* The celestial orb: an engraved all-seeing eye behind the horns and their cloud. It blinks. */}
-          <span className={s.celestial} data-on={extras.horns || undefined} aria-hidden>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className={s.orbOpen} src="/heads-in-harmony/orb-open.webp" alt="" draggable={false} />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className={s.orbClosed} src="/heads-in-harmony/orb-closed.webp" alt="" draggable={false} />
-          </span>
-          <HeavenlyHorns on={extras.horns} onToggle={() => toggleExtra("horns")} />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className={s.wreathImg} src="/heads-in-harmony/wreath.webp" alt="" draggable={false} />
-          <div className={s.ovalText}>
-            <span className={s.ovalTitle}>Create harmony this holiday season</span>
-            <span className={s.ovalHint}>Click elements to play music</span>
-          </div>
-          <SleighBells on={extras.bells} onToggle={() => toggleExtra("bells")} />
+          {/* Wreath, its message, the eye with the horns and the hanging bells: taken out
+              (experiment). The bells and horns are now buttons with the play controls. */}
         </div>
       </div>
     </div>
@@ -460,26 +779,31 @@ export default function HeadsInHarmony() {
       onStop={stopAll}
       onRandomise={randomise}
       onAutoMix={toggleAutoMix}
+      bells={extras.bells}
+      horns={extras.horns}
+      onBells={() => toggleExtra("bells")}
+      onHorns={() => toggleExtra("horns")}
     />
   );
 
   return (
     <div className={`${s.wrap} ${serif.variable}`}>
-      <canvas ref={canvasRef} className={s.snow} aria-hidden />
-      <header className={s.pageHead} data-rv>
-        <div>
-          <div className={s.kicker}>SEASON&rsquo;S GREETINGS · A CHOIR OF SIX · LIVE IN BROWSER</div>
-          <h1 className={s.pageTitle}>Heads in Harmony</h1>
-        </div>
-      </header>
+      <canvas ref={canvasRef} className={`${s.snow} ${intro ? s.snowTop : ""}`} aria-hidden />
 
       <section
         ref={stageRef}
         className={s.stage}
         data-full={count === 6 || undefined}
+        data-style="night"
+        data-screen="full"
+        data-ring={ring}
+        data-play={play}
+        data-layout="together"
+        data-house={house}
         style={{ "--harm": count / 6 } as CSSProperties}
         aria-label="The choir. Each head is a button that starts or stops its part."
       >
+        <canvas ref={stageCanvasRef} className={s.stageAir} aria-hidden />
         <div className={s.row}>
           <div className={s.cluster}>{HEADS.slice(0, 3).map(head)}</div>
           {panel}
@@ -488,6 +812,62 @@ export default function HeadsInHarmony() {
         {message}
         {controls}
       </section>
+      {/* The welcome card is in the first HTML, so the page opens on it rather than
+          showing the choir first and the card a moment later. */}
+      {intro && (
+<div className={s.intro} data-closing={closing || undefined} role="dialog" aria-modal="true" aria-labelledby="hh-intro-title">
+            <div className={`${s.introCard} ${serif.variable}`}>
+              {to && <p className={s.introDear}>Dear {to},</p>}
+              <p id="hh-intro-title" className={s.introTitle}>
+                Happy Holidays from the Embassy of the Free Mind.
+              </p>
+              <p className={s.introSound}>
+                <svg viewBox="0 0 24 24" aria-hidden>
+                  <path d="M4 9.5h4l5-4v13l-5-4H4z" />
+                  <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />
+                </svg>
+                Turn your sound on
+              </p>
+              <button type="button" className={s.introPlay} onClick={begin} autoFocus aria-label="Play">
+                <svg viewBox="0 0 24 24" aria-hidden>
+                  <path d="M8 5.5v13l10.5-6.5z" />
+                </svg>
+              </button>
+            </div>
+          </div>
+      )}
+      {mounted &&
+        createPortal(
+          <details className={s.variantBox} open={variantsOpen} onToggle={(e) => setVariantsOpen((e.currentTarget as HTMLDetailsElement).open)}>
+            <summary>Variants</summary>
+            <p className={s.variantHead}>Behind the heads</p>
+            <div className={s.styleSwitch} role="group" aria-label="Behind the heads (experiment)">
+              {RINGS.map((x) => (
+                <button key={x.id} type="button" aria-pressed={ring === x.id} onClick={() => setRing(x.id)}>
+                  {x.label}
+                </button>
+              ))}
+            </div>
+            <p className={s.variantHead}>Circles while singing</p>
+            <div className={s.styleSwitch} role="group" aria-label="Circles while singing (experiment)">
+              {PLAYS.map((x) => (
+                <button key={x.id} type="button" aria-pressed={play === x.id} onClick={() => setPlay(x.id)}>
+                  {x.label}
+                </button>
+              ))}
+            </div>
+            <p className={s.variantHead}>House</p>
+        <div className={s.styleSwitch} role="group" aria-label="House drawing (experiment)">
+          {HOUSES.map((x) => (
+            <button key={x.id} type="button" aria-pressed={house === x.id} onClick={() => setHouse(x.id)}>
+              {x.label}
+            </button>
+          ))}
+        </div>
+
+          </details>,
+          document.body,
+        )}
     </div>
   );
 }
@@ -503,7 +883,15 @@ function PlayControls({
   onStop,
   onRandomise,
   onAutoMix,
+  bells,
+  horns,
+  onBells,
+  onHorns,
 }: {
+  bells: boolean;
+  horns: boolean;
+  onBells: () => void;
+  onHorns: () => void;
   allOn: boolean;
   anyOn: boolean;
   autoMix: boolean;
@@ -549,6 +937,21 @@ function PlayControls({
             <rect x={17} y={11} width={4} height={2.6} rx={0.8} className={`${s.iconSolid} ${s.fader3}`} />
           </svg>
           <span>Auto-mix</span>
+        </button>
+        <button type="button" className={s.iconBtn} onClick={onBells} aria-pressed={bells} data-on={bells || undefined} title="Sleigh bells">
+          <svg viewBox="0 0 24 24" aria-hidden>
+            <circle cx={9} cy={14} r={4} />
+            <circle cx={15.5} cy={14} r={4} />
+            <path d="M6.5 14.6h5M13 14.6h5M9 10V7.5l3.2-3 3.3 3V10" />
+          </svg>
+          <span>Bells</span>
+        </button>
+        <button type="button" className={s.iconBtn} onClick={onHorns} aria-pressed={horns} data-on={horns || undefined} title="Heavenly horns">
+          <svg viewBox="0 0 24 24" aria-hidden>
+            <path d="M3.5 13.5h4l9-6v13l-9-6h-4z" />
+            <path d="M16.5 7.5c2.3 1.2 3.5 3 3.5 6s-1.2 4.8-3.5 6" />
+          </svg>
+          <span>Horns</span>
         </button>
       </div>
       <ShareThis />

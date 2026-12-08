@@ -64,8 +64,9 @@ export const HEADS: Head[] = [
     name: "Minerva",
     part: "Ancient chant",
     domain: "wisdom",
-    img: "/heads-in-harmony/minerva.webp",
-    aspect: 360 / 760,
+    // In profile, as she sits on the façade (porcelain photo from the webcam piece's refs).
+    img: "/heads-in-harmony/minerva-side.webp",
+    aspect: 461 / 760,
     mouth: { x: 0.495, y: 0.607, w: 0.15 },
     disc: "#a9bfdc",
     ink: "#3f5d86",

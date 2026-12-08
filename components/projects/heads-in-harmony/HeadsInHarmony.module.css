@@ -15,7 +15,8 @@
 
   max-width: var(--maxw);
   margin: 0 auto;
-  padding: var(--pad-top) var(--gutter) var(--pad-bottom);
+  /* No title any more: the full-screen stage starts at the very top, under the nav. */
+  padding: 0 var(--gutter) var(--pad-bottom);
   overflow-x: clip;
 }
 
@@ -1033,4 +1034,677 @@
   .disc::after {
     animation: none;
   }
+}
+
+/* ===== visual style experiments (data-style on the stage) ===== */
+.styleSwitch {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 22px;
+}
+.styleSwitch button {
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.styleSwitch button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--parch);
+}
+
+
+/* Night: deep navy, gold rays and porcelain heads; type turns to cream. */
+.stage[data-style="night"] {
+  --ink: #efe6d3;
+  --ink-dim: #c9bfa9;
+  --ink-faint: #9a917f;
+  --parch: #13233b;
+  background: radial-gradient(ellipse 70% 60% at 50% 40%, #1d3354 0%, #13233b 60%, #0c1728 100%);
+  border-color: #0c1728;
+}
+.stage[data-style="night"] .rays {
+  stroke: #d9b86a;
+  opacity: calc(0.35 + var(--harm, 0) * 0.5);
+}
+.stage[data-style="night"] .disc {
+  background: transparent;
+  border: 1px solid rgba(217, 184, 106, 0.55);
+  filter: none;
+  opacity: 1;
+}
+.stage[data-style="night"] .head[data-on] .disc {
+  background: radial-gradient(circle, rgba(217, 184, 106, 0.28), transparent 70%);
+}
+
+.stage[data-style="night"] .horns img,
+.stage[data-style="night"] .celestial img {
+  filter: invert(1) sepia(0.6) saturate(0.8) brightness(1.05);
+}
+.stage[data-style="night"] .ovalText::before {
+  background: radial-gradient(closest-side, rgba(19, 35, 59, 0.9), rgba(19, 35, 59, 0.6) 70%, rgba(19, 35, 59, 0));
+}
+
+
+
+/* Night: what sits behind each head (data-ring). Each head has its own colour
+   in --nc; the default "gold" is the ring outline above. */
+.stage[data-style="night"] [data-head="apollo"] { --nc: #c9a24f; --nj: #5b4214; }
+.stage[data-style="night"] [data-head="ceres"] { --nc: #d98a6e; --nj: #5a2419; }
+.stage[data-style="night"] [data-head="mercury"] { --nc: #8fb7c9; --nj: #1d4250; }
+.stage[data-style="night"] [data-head="minerva"] { --nc: #a9b9e8; --nj: #26315e; }
+.stage[data-style="night"] [data-head="bacchus"] { --nc: #c78bb5; --nj: #4a1f42; }
+.stage[data-style="night"] [data-head="diana"] { --nc: #9fcfae; --nj: #1d4630; }
+
+
+
+
+/* Eclipse: a dark disc with a bright coloured corona behind each head. */
+.stage[data-style="night"][data-ring="eclipse"] .disc {
+  border: 0;
+  background: #0b1424;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--nc) 40%, transparent), 0 0 calc(var(--d) * 0.12) color-mix(in srgb, var(--nc) 30%, transparent);
+  opacity: 1;
+}
+.stage[data-style="night"][data-ring="eclipse"] .head[data-on] .disc {
+  box-shadow: 0 0 0 1.5px var(--nc), 0 0 calc(var(--d) * (0.15 + var(--amp, 0) * 0.35)) var(--nc);
+}
+
+
+/* Without the wreath the middle closes up: the six heads stand as one row,
+   the rays rising from behind the middle. */
+.panel {
+  --w: calc(var(--d) * 0.55);
+  padding: 0;
+}
+.panel .oval {
+  aspect-ratio: auto;
+  /* keeps the row tall enough that the message clears the take arrows */
+  height: calc(var(--d) * 2.25);
+  margin-bottom: 0;
+}
+.row > .panelWrap {
+  margin-inline: 0;
+}
+
+/* Night: no spoked ring round singing heads; names and takes in light colours. */
+.stage[data-style="night"] .disc::after {
+  display: none;
+}
+.stage[data-style="night"] .labelName {
+  color: #d8cfbb;
+}
+.stage[data-style="night"] .head[data-on] .labelName {
+  color: var(--nc, #f3ead6);
+}
+.stage[data-style="night"] .takeLabel,
+.stage[data-style="night"] .takeBtn {
+  color: #e6dcc6;
+}
+.stage[data-style="night"][data-full] .messageLine {
+  color: #ecd49a;
+  text-shadow: 0 0 24px rgba(236, 212, 154, 0.35);
+}
+
+/* Glitter that lives in the stage itself: behind the heads, scrolling with the page. */
+.stageAir {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* The house drawing, redrawn as an SVG, faint behind the choir. */
+.stage[data-house]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: none;
+  opacity: 0.75;
+  /* Fades out before the greeting and the controls, so they stay clear. */
+  -webkit-mask: linear-gradient(180deg, #000 0, #000 52vh, transparent 68vh);
+  mask: linear-gradient(180deg, #000 0, #000 52vh, transparent 68vh);
+}
+
+.stage[data-house]:not([data-style="night"])::before {
+  filter: invert(1) sepia(0.5);
+  opacity: 0.12;
+}
+
+/* Night, full screen: the stage runs edge to edge and fills the window; the
+   heads are larger. */
+.stage[data-screen="full"] {
+  --d: clamp(128px, 14.5vw, 270px);
+  width: 100vw;
+  margin-inline: calc(50% - 50vw);
+  min-height: 100svh;
+  border-radius: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+/* ...on one blue with the page, and without the gold rays. */
+.stage[data-screen="full"] {
+  background: transparent;
+}
+.stage[data-screen="full"] .rays {
+  display: none;
+}
+
+/* Variants: every experiment switch, in one box pinned to the top right. */
+.variantBox {
+  position: fixed;
+  top: 6px;
+  right: 6px;
+  z-index: 1000;
+  width: min(330px, calc(100vw - 32px));
+  max-height: calc(100svh - 100px);
+  overflow: auto;
+  padding: 10px 12px 12px;
+  border-radius: 12px;
+  background: rgba(10, 18, 32, 0.86);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(239, 230, 211, 0.18);
+  color: #efe6d3;
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: 13px;
+}
+.variantBox summary {
+  cursor: pointer;
+  font-weight: 600;
+  list-style: none;
+}
+.variantBox summary::-webkit-details-marker {
+  display: none;
+}
+.variantBox summary::after {
+  content: " +";
+  opacity: 0.6;
+}
+.variantBox[open] summary::after {
+  content: " –";
+}
+.variantHead {
+  margin: 10px 0 4px;
+  font-size: 11px;
+  opacity: 0.65;
+}
+.variantBox .styleSwitch {
+  justify-content: flex-start;
+  margin-top: 0;
+  gap: 4px;
+}
+.variantBox .styleSwitch button {
+  font-size: 12px;
+  padding: 3px 9px;
+  border-color: rgba(239, 230, 211, 0.3);
+  color: #efe6d3;
+}
+.variantBox .styleSwitch button[aria-pressed="true"] {
+  background: #efe6d3;
+  color: #13233b;
+}
+
+/* Night, full screen: everything fits in one window height. */
+.stage[data-screen="full"] {
+  --d: clamp(88px, min(14.5vw, calc((100svh - 380px) / 2.45)), 270px);
+  height: 100svh;
+  min-height: 0;
+  padding-top: 72px;
+  padding-bottom: 16px;
+}
+.stage[data-screen="full"] .message {
+  margin-top: calc(var(--d) * 0.12);
+}
+.stage[data-screen="full"] .controls {
+  margin-top: 14px;
+}
+
+/* Arrangements of the six heads (data-layout). "groups" is the default row
+   with a gap in the middle. */
+.stage[data-layout="together"] .panel {
+  --w: 0px;
+}
+.stage[data-layout="together"] .row > .panelWrap {
+  margin-inline: calc(var(--d) * -0.05);
+}
+.variantBox:not([open]) {
+  width: auto;
+}
+
+/* Controls on night blue: dark glass discs with cream outlines and icons. */
+.stage[data-style="night"] .iconBtn {
+  color: #f1e8d4;
+}
+.stage[data-style="night"] .iconBtn svg {
+  background: rgba(8, 15, 28, 0.7);
+  border-color: rgba(241, 232, 212, 0.6);
+  box-shadow: 0 0 0 3px rgba(8, 15, 28, 0.35);
+}
+.stage[data-style="night"] .iconBtn:hover:not(:disabled) svg {
+  background: rgba(241, 232, 212, 0.16);
+}
+.stage[data-style="night"] .iconBtn[data-on] svg {
+  color: #13233b;
+  background: #ecd49a;
+  border-color: #ecd49a;
+  box-shadow: 0 0 16px rgba(236, 212, 154, 0.6);
+}
+.stage[data-style="night"] .iconBtn:disabled {
+  opacity: 0.45;
+}
+.stage[data-style="night"] .takeBtn {
+  background: rgba(8, 15, 28, 0.7);
+  border-color: rgba(241, 232, 212, 0.55);
+  color: #f1e8d4;
+}
+.stage[data-style="night"] .takeBtn:hover {
+  background: rgba(241, 232, 212, 0.18);
+  border-color: #f1e8d4;
+}
+
+/* The whole street along the canal in white line, the house in the middle. */
+.stage[data-house="street"]::before {
+  /* Kept to the upper part of the screen (top to about 62vh), so the greeting
+     and the controls sit on clear blue below it; soft at the sides. */
+  /* Edge to edge across the page; fades out above the greeting. */
+  background: url("/heads-in-harmony/house-street.svg") center 2vh / 100% auto no-repeat;
+  opacity: 0.42;
+  -webkit-mask: linear-gradient(180deg, #000 0, #000 60vh, transparent 70vh);
+  mask: linear-gradient(180deg, #000 0, #000 60vh, transparent 70vh);
+}
+
+/* Tighter labels: name, part and take arrows sit closer under each head. */
+.label {
+  top: calc(var(--d) * 1.5);
+  gap: 1px;
+}
+.takes {
+  top: calc(var(--d) * 1.5 + var(--d) * 0.13 + 17px);
+}
+.takeBtn {
+  width: 22px;
+  height: 22px;
+}
+.takeLabel {
+  font-size: 0.88rem;
+}
+
+/* The street as an old photograph, washed white into the night blue. */
+
+
+/* Full-bleed: the page wrapper no longer caps the width (its max-width and
+   overflow clip were cutting the stage off on wide screens). */
+.wrap {
+  max-width: none;
+  padding-inline: 0;
+}
+.stage[data-screen="full"] {
+  width: 100%;
+  margin-inline: 0;
+}
+
+/* Each head's name, part and take arrows sit together on a dark glass card. */
+.slot::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: calc(var(--d) * 1.5 - 8px);
+  translate: -50% 0;
+  width: max(150px, calc(var(--d) * 0.92));
+  height: calc(var(--d) * 0.13 + 17px + 36px);
+  border-radius: 12px;
+  background: rgba(8, 15, 28, 0.42);
+  border: 1px solid rgba(241, 232, 212, 0.08);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  z-index: 4;
+  pointer-events: none;
+}
+.label {
+  z-index: 6;
+}
+.takes {
+  z-index: 6;
+}
+
+/* The porcelain bust stays in front of its card. */
+.bust {
+  z-index: 5;
+}
+
+.stage[data-house="photo3"]::before {
+  background: url("/heads-in-harmony/street-photo-3.webp") center 0 / 100% auto no-repeat;
+  opacity: 0.55;
+  -webkit-mask: linear-gradient(180deg, #000 0, #000 56vh, transparent 70vh);
+  mask: linear-gradient(180deg, #000 0, #000 56vh, transparent 70vh);
+}
+/* Pen lines traced from today's photo: the real street, drawn. */
+.stage[data-house="photolines"]::before {
+  background: url("/heads-in-harmony/street-lines-photo.webp") center 0 / 100% auto no-repeat;
+  opacity: 0.8;
+  -webkit-mask: linear-gradient(180deg, #000 0, #000 58vh, transparent 72vh);
+  mask: linear-gradient(180deg, #000 0, #000 58vh, transparent 72vh);
+}
+
+/* ===== Behind the heads: the Embassy's colours ===== */
+.stage [data-head="apollo"] { --efm: #233b77; }  /* Monument Blue */
+.stage [data-head="ceres"] { --efm: #909a64; }   /* Garden Green */
+.stage [data-head="mercury"] { --efm: #6d635d; } /* Academy Brown */
+.stage [data-head="minerva"] { --efm: #3d6c5b; } /* Ancient Wisdom Library Green */
+.stage [data-head="bacchus"] { --efm: #6a4979; } /* Collection Purple */
+.stage [data-head="diana"] { --efm: #687873; }   /* Museum Green */
+
+/* Solid discs in each head's colour, a touch brighter while it sings. */
+.stage[data-ring^="efm"]:not([data-ring^="efm-eclipse"]) .disc {
+  border: 0;
+  background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--efm) 78%, #fff), var(--efm) 72%);
+  opacity: 0.8;
+  box-shadow: none;
+}
+.stage[data-ring^="efm"]:not([data-ring^="efm-eclipse"]) .head[data-on] .disc {
+  opacity: 1;
+  box-shadow: 0 0 calc(var(--d) * (0.08 + var(--amp, 0) * 0.25)) color-mix(in srgb, var(--efm) 70%, transparent);
+}
+/* Eclipse in the Embassy colours: dark disc, a corona in the head's colour. */
+.stage[data-ring^="efm-eclipse"] .disc {
+  border: 0;
+  background: #0b1424;
+  opacity: 1;
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--efm) 85%, #fff), 0 0 calc(var(--d) * 0.14) color-mix(in srgb, var(--efm) 70%, transparent);
+}
+.stage[data-ring^="efm-eclipse"] .head[data-on] .disc {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--efm) 70%, #fff), 0 0 calc(var(--d) * (0.18 + var(--amp, 0) * 0.35)) color-mix(in srgb, var(--efm) 90%, #fff);
+}
+
+
+/* Street traced from today's photo: pen lines (raster) under drawn winter trees. */
+.stage[data-house="traced"]::before {
+  background:
+    url("/heads-in-harmony/street-traced-trees.svg") center 0 / 100% auto no-repeat,
+    url("/heads-in-harmony/street-traced-lines.webp") center 0 / 100% auto no-repeat;
+  opacity: 0.8;
+  -webkit-mask: linear-gradient(180deg, #000 0, #000 58vh, transparent 72vh);
+  mask: linear-gradient(180deg, #000 0, #000 58vh, transparent 72vh);
+}
+.stage[data-house="traced-vector"]::before {
+  background: url("/heads-in-harmony/street-traced-vector.svg") center 0 / 100% auto no-repeat;
+  opacity: 0.7;
+  -webkit-mask: linear-gradient(180deg, #000 0, #000 58vh, transparent 72vh);
+  mask: linear-gradient(180deg, #000 0, #000 58vh, transparent 72vh);
+}
+
+/* ===== Circles while singing (data-play) ===== */
+.stage [data-head] { --hc: var(--nc, #ecd49a); }
+.stage[data-ring^="efm"] [data-head] { --hc: var(--efm); }
+.disc::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+}
+/* Pulse: the circle swells with the voice. */
+.stage[data-play="pulse"] .head[data-on] .disc {
+  scale: calc(1 + var(--amp, 0) * 0.14);
+  transition: scale 0.08s linear;
+}
+/* Ripples: rings spread out from the circle and fade, like sound. */
+.stage[data-play="ripple"] .head[data-on] .disc::before {
+  border: 2px solid color-mix(in srgb, var(--hc) 75%, #fff);
+  animation: hhRipple 1.8s ease-out infinite;
+}
+@keyframes hhRipple {
+  from { scale: 1; opacity: 0.85; }
+  to { scale: 1.45; opacity: 0; }
+}
+/* Turning halo: a bright arc of light circling the rim. */
+.stage[data-play="halo"] .head[data-on] .disc::before {
+  inset: -5px;
+  background: conic-gradient(from 0deg, transparent 0 55%, color-mix(in srgb, var(--hc) 60%, #fff) 80%, transparent 100%);
+  -webkit-mask: radial-gradient(circle closest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+  mask: radial-gradient(circle closest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+  opacity: calc(0.6 + var(--amp, 0) * 0.4);
+  animation: hhSpin 2.6s linear infinite;
+}
+/* Fill with colour: the circle floods with the head's colour as it sings. */
+.stage[data-play="fill"] .head[data-on] .disc::before {
+  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--hc) 70%, #fff), var(--hc) 70%);
+  opacity: calc(0.35 + var(--amp, 0) * 0.6);
+  transition: opacity 0.1s linear;
+}
+/* No change: the circle stays as it is while the head sings. */
+.stage[data-play="still"] .head[data-on] .disc {
+  box-shadow: none !important;
+  scale: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage[data-play] .head[data-on] .disc::before { animation: none; }
+}
+
+/* ===== Welcome card on opening ===== */
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(8, 15, 28, 0.62);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  animation: hhIntroIn 0.6s ease-out both;
+}
+@keyframes hhIntroIn {
+  from { opacity: 0; }
+}
+.introCard {
+  max-width: 34rem;
+  text-align: center;
+  color: #f1e8d4;
+}
+.introTitle {
+  margin: 0;
+  font-family: var(--hh-serif), "Cormorant Garamond", Garamond, serif;
+  font-style: italic;
+  font-weight: 500;
+  font-size: clamp(1.9rem, 1.3rem + 2.4vw, 3.1rem);
+  line-height: 1.1;
+}
+.introSound {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 22px 0 28px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #c9bfa9;
+}
+.introSound svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.introPlay {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  margin: 0 auto;
+  border-radius: 50%;
+  border: 1.5px solid rgba(241, 232, 212, 0.75);
+  background: rgba(8, 15, 28, 0.55);
+  color: #f1e8d4;
+  cursor: pointer;
+  box-shadow: 0 0 0 6px rgba(241, 232, 212, 0.08), 0 0 32px rgba(236, 212, 154, 0.25);
+  transition: background 0.2s, transform 0.15s;
+}
+.introPlay:hover {
+  background: rgba(241, 232, 212, 0.14);
+}
+.introPlay:active {
+  transform: scale(0.95);
+}
+.introPlay:focus-visible {
+  outline: 2px solid #ecd49a;
+  outline-offset: 4px;
+}
+.introPlay svg {
+  width: 34px;
+  height: 34px;
+  margin-left: 4px;
+  fill: currentColor;
+}
+/* While the welcome card is open, the glitter drifts in front of it. */
+.snowTop {
+  z-index: 950;
+}
+/* The welcome card fades in, and fades away when play is pressed. */
+.intro {
+  transition: opacity 1.4s ease, backdrop-filter 1.4s ease, -webkit-backdrop-filter 1.4s ease;
+}
+.intro[data-closing] {
+  opacity: 0;
+  -webkit-backdrop-filter: blur(0);
+  backdrop-filter: blur(0);
+  pointer-events: none;
+}
+.intro {
+  animation: none;
+}
+.introCard {
+  animation: hhIntroCard 0.9s ease-out both;
+}
+@keyframes hhIntroCard {
+  from { opacity: 0; transform: translateY(10px); }
+}
+/* The street as a white-ink etching (illustrated from the photos and the
+   1622 elevation), edge to edge. */
+.stage[data-house="illustrated"]::before {
+  background: url("/heads-in-harmony/street-illustrated.webp") center 2vh / 100% auto no-repeat;
+  opacity: 0.6;
+  -webkit-mask: linear-gradient(180deg, #000 0, #000 58vh, transparent 72vh);
+  mask: linear-gradient(180deg, #000 0, #000 58vh, transparent 72vh);
+}
+
+/* ===== Tablet and phone ===================================================
+   Heads in two rows of three. The stage grows with its content instead of
+   being clipped to one screen, the street sits behind the first row with the
+   House with the Heads centred, and every control stays a comfortable tap. */
+@media (max-width: 980px) {
+  .stage[data-screen="full"] {
+    --d: min(22vw, 14svh, 190px);
+    height: auto;
+    min-height: 100svh;
+    padding: 84px 12px 40px;
+    justify-content: flex-start;
+  }
+  .stage[data-screen="full"] .panel {
+    --w: 0px;
+  }
+  .stage[data-screen="full"] .panel .oval {
+    height: 0;
+  }
+  .stage[data-screen="full"] .row {
+    gap: calc(var(--d) * 0.36);
+  }
+  .stage[data-screen="full"] .cluster .slot + .slot {
+    margin-left: calc(var(--d) * -0.02);
+  }
+  /* the street behind the first row, centred on the House with the Heads */
+  .stage[data-house]::before {
+    background-position: 47% 64px !important;
+    background-size: auto min(46vh, 112vw) !important;
+    -webkit-mask: linear-gradient(180deg, #000 0, #000 calc(64px + min(40vh, 96vw)), transparent calc(64px + min(48vh, 116vw))) !important;
+    mask: linear-gradient(180deg, #000 0, #000 calc(64px + min(40vh, 96vw)), transparent calc(64px + min(48vh, 116vw))) !important;
+  }
+  /* each head's card fits its own width */
+  .slot::after {
+    width: calc(var(--d) * 1.02);
+    top: calc(var(--d) * 1.5 - 6px);
+  }
+  .stage[data-screen="full"] .message {
+    margin-top: calc(var(--d) * 0.12);
+    padding-inline: 8px;
+  }
+  .variantBox {
+    top: auto;
+    bottom: 12px;
+    right: 12px;
+    max-height: 60svh;
+  }
+}
+@media (max-width: 600px) {
+  .stage[data-screen="full"] {
+    --d: min(29vw, 12.6svh, 150px);
+    padding-top: 74px;
+  }
+  .labelName {
+    font-size: max(14px, calc(var(--d) * 0.15));
+  }
+  .labelPart {
+    font-size: 7px;
+    letter-spacing: 0.06em;
+  }
+  .takeLabel small {
+    display: none;
+  }
+  .takeBtn {
+    width: 24px;
+    height: 24px;
+  }
+  .messageLine {
+    font-size: clamp(1.6rem, 7.4vw, 2.2rem);
+  }
+  .messageSub {
+    font-size: 1rem;
+    line-height: 1.45;
+  }
+  /* six round buttons in one row at phone width */
+  .iconSet {
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .iconBtn {
+    font-size: 7.5px;
+    letter-spacing: 0.06em;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .iconBtn svg {
+    width: 46px;
+    height: 46px;
+    padding: 12px;
+  }
+  .introTitle {
+    font-size: clamp(1.7rem, 8vw, 2.3rem);
+  }
+}
+/* The personal greeting over the title on the welcome card. */
+.introDear {
+  margin: 0 0 14px;
+  font-family: var(--hh-serif), "Cormorant Garamond", Garamond, serif;
+  font-style: italic;
+  font-size: clamp(1.3rem, 1rem + 1.2vw, 1.9rem);
+  color: #ecd49a;
 }

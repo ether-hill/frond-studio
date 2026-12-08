@@ -8,7 +8,8 @@
  *   Ceres   — three sung voices holding a harmony under Apollo's chords,
  *             gliding from chord to chord (takes: ooh, aah, men's ooh)
  *   Mercury — vocal percussion from around the world (konnakol, kecak, darbuka…)
- *   Minerva — a deep, natural "Om", one breath every two bars
+ *   Minerva — a deep, natural "Om", one breath every two bars; or (take 2)
+ *             Hildegard of Bingen's O virtus Sapientie, sung over the song
  *   Bacchus — a cappella operatic tenor takes, sung in D over the song
  *   Diana   — a spoken blessing, far off in the cathedral
  *
@@ -41,11 +42,54 @@ const BAR = STEP * STEPS_PER_BAR;
 export type PartId = "apollo" | "ceres" | "mercury" | "minerva" | "bacchus" | "diana";
 export const PART_IDS: PartId[] = ["apollo", "ceres", "mercury", "minerva", "bacchus", "diana"];
 
+/** Minerva's takes: her Om, or Hildegard's antiphon. */
+const MINERVA_TAKES = ["Om", "Hildegard"];
+
 /** Heads whose takes can be cycled. */
 const TAKE_PARTS = ["apollo", "mercury", "bacchus"] as const;
 type TakePart = (typeof TAKE_PARTS)[number];
 
 
+
+// ---------------------------------------------------------------------------
+// Hildegard
+// ---------------------------------------------------------------------------
+
+/**
+ * O virtus Sapientie (Hildegard of Bingen, R 466), one score line at a time,
+ * from Beverly R. Lomer's transcription for the International Society of
+ * Hildegard von Bingen Studies (2014, CC BY-NC 4.0). Her melody is modal, on
+ * E; here every note moves down one step of the scale into D major, so the
+ * contour is hers and it sits in the song's key.
+ */
+const HILDEGARD_LINES = [
+  "E4 B4 A4 B4 E5 D5 C5 B4 A4 G4 G4 G4 G4 C5 B4 A4 G4 F4 E4",
+  "E4 F4 E4 D4 E4 E4 E4 G4 B4 C5 D5 C5 B4 E5 D5 C5 B4 A4 G4 A4 B4 C5 C5 B4",
+  "C5 A4 G4 A4 A4 G4 F4 E4 D4 G4 A4 C5 B4 A4 B4",
+  "B4 D5 E5 E5 E5 D5 C5 B4 A4 B4",
+  "B4 A4 B4 C5 A4 G4 F4 E4 D4 E4 F4 G4 F4 E4 E4",
+  "B4 A4 B4 C5 A4 G4 A4 C5 C5 B4 B4",
+  "E4 D4 G4 G4 G4 B4 B4 D5 E5 E5 D5 G5 E5 D5 C5 C5 B4 A4 G4 A4 B4",
+  "D4 C4 G4 A4 B4 C5 B4 A4 G4 F4 E4 D4 E4",
+  "E4 B4 B4 A4 B4 B4 B4 D5 E5 D5 C5 B4 A4 B4",
+  "B4 C5 A4 G4 A4 B4 B4 B4 D5 C5 B4 A4 G4 A4 G4 F4 E4 D4",
+  "F4 F4 F4 A4 G4 F4 E4 D4 C4 D4 E4 F4 F4 E4 E4",
+].map((line) =>
+  line.split(" ").map((n) => {
+    // Down one letter, then D major's sharps (F#, C#).
+    const letters = "CDEFGAB";
+    const d = Number(n[1]) * 7 + letters.indexOf(n[0]) - 1;
+    const letter = letters[((d % 7) + 7) % 7];
+    const natural = 12 * (Math.floor(d / 7) + 1) + [0, 2, 4, 5, 7, 9, 11][letters.indexOf(letter)];
+    return natural + (letter === "F" || letter === "C" ? 1 : 0);
+  }),
+);
+
+/** Each score line fills four bars: a note every eighth, the last one held to a breath before the next line. */
+/** Recorded choir samples for Hildegard: two soundfonts' "aah" choirs, one recording per white note. */
+const HILDEGARD_SETS = ["musyng-aahs", "fluid-aahs"];
+const HILDEGARD_SAMPLES = ["A3", "B3", "C4", "D4", "E4", "F4", "G4", "A4", "B4", "C5", "D5", "E5", "F5", "G5"];
+const midiName = (m: number) => ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"][m % 12] + (Math.floor(m / 12) - 1);
 
 // ---------------------------------------------------------------------------
 // Chords
@@ -146,7 +190,9 @@ export class Choir {
   /** Ceres' voice takes and Diana's narrations. */
   private harmony: SungSet[] = [];
   private narrations: Narration[] = [];
-  private alt = { ceres: 0, diana: 0 };
+  private alt = { ceres: 0, diana: 0, minerva: 0 };
+  /** Which score line Minerva sings next in the Hildegard take, and what she is holding. */
+  private hildLine = 0;
   /** What each of Ceres' three voices is holding. */
   private ceresHeld: Held[] = [];
   private dianaNext: number | null = null;
@@ -179,6 +225,7 @@ export class Choir {
     for (const id of TAKE_PARTS) this.variant[id] = initialTakes[id] ?? 0;
     this.alt.ceres = initialTakes.ceres ?? 0;
     this.alt.diana = initialTakes.diana ?? 0;
+    this.alt.minerva = initialTakes.minerva ?? 0;
 
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -16;
@@ -344,16 +391,23 @@ export class Choir {
     if (id === "bacchus") return (this.takeLists.bacchus ?? []).map((t) => t.label ?? `Tenor ${t.take}`);
     if (id === "ceres") return this.harmony.map((h) => h.label);
     if (id === "diana") return this.narrations.map((n) => n.label);
+    if (id === "minerva") return MINERVA_TAKES;
     return [];
   }
 
   takeIndex(id: PartId) {
-    if (id === "ceres" || id === "diana") return this.alt[id];
+    if (id === "ceres" || id === "diana" || id === "minerva") return this.alt[id];
     return id === "apollo" || id === "mercury" || id === "bacchus" ? this.variant[id] : 0;
   }
 
   /** Choose a take. Loads it if needed; it comes in at the next bar line. */
   async setTake(id: PartId, index: number) {
+    if (id === "minerva") {
+      this.alt.minerva = ((index % MINERVA_TAKES.length) + MINERVA_TAKES.length) % MINERVA_TAKES.length;
+      if (this.alt.minerva === 1) await this.loadHildegard();
+      this.hildLine = 0;
+      return;
+    }
     if (id === "ceres" || id === "diana") return this.setAlt(id, index);
     if (id !== "apollo" && id !== "mercury" && id !== "bacchus") return;
     const list = this.takeLists[id];
@@ -691,6 +745,15 @@ export class Choir {
     return at;
   }
 
+  /** Bring the whole mix up from silence over a few seconds (the opening). */
+  swell(seconds: number) {
+    const t = this.ctx.currentTime;
+    const g = this.master.gain;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(0.0001, t);
+    g.linearRampToValueAtTime(0.45, t + seconds);
+  }
+
   /** Position in the loop, 0..1, for the playhead. */
   progress() {
     if (!this.running) return -1;
@@ -791,7 +854,9 @@ export class Choir {
 
     // Minerva: one whole recorded "Om" every two bars, tuned to D. Each breath
     // rings out under the start of the next, like monks chanting in turn.
-    if (s === 0 && bar % 2 === 0 && this.samples.om) {
+    if (this.alt.minerva === 1) {
+      this.hildegard(step, t);
+    } else if (s === 0 && bar % 2 === 0 && this.samples.om) {
       this.sample("om", t, this.samples.om.buf.duration, 38, this.droneBus, 1, 0.03, 0.5, 1, true);
     }
 
@@ -808,6 +873,98 @@ export class Choir {
         this.dianaNext = t + BARS * BAR;
       }
     }
+  }
+
+  /**
+   * Minerva's Hildegard: one score line each time round the song, a note on
+   * every beat and the last held to a breath before the next line. Sung by a
+   * real recorded choir (two soundfonts layered, each note its own recording,
+   * so almost nothing is retuned), with no glides between notes: the notes
+   * overlap a little instead, as singers' do. Small random drifts in timing,
+   * tuning and loudness keep it from sounding machine-made; each line swells
+   * and falls.
+   */
+  private hildegard(step: number, t: number) {
+    if (step === 0) {
+      if (!this.parts.minerva.on) this.hildLine = 0;
+      else if (this.hildStarted) this.hildLine = (this.hildLine + 1) % HILDEGARD_LINES.length;
+      this.hildStarted = true;
+    }
+    if (step % 4 !== 0) return;
+    if (!this.hildBufs) {
+      void this.loadHildegard();
+      return;
+    }
+    const line = HILDEGARD_LINES[this.hildLine];
+    const i = step / 4;
+    if (i >= line.length) return;
+    const last = i === line.length - 1;
+    const beat = STEP * 4;
+    // The last note holds until two beats before the loop comes round.
+    const dur = last ? (LOOP_STEPS - 8 - step) * STEP : beat;
+    const arc = 0.78 + 0.22 * Math.sin((Math.PI * (i + 0.5)) / line.length);
+    for (const [layer, set] of HILDEGARD_SETS.entries()) {
+      const jitter = Math.random() * 0.025 + layer * 0.012;
+      const cents = (Math.random() - 0.5) * 10 + (layer ? 4 : -4);
+      const level = arc * (0.85 + Math.random() * 0.15) * (layer ? 0.75 : 1);
+      this.hildNote(set, t + jitter, dur, line[i], cents, level, i === 0 ? 0.25 : 0.07, last ? 1.6 : 0.35);
+    }
+  }
+  private hildStarted = false;
+  private hildBufs: Record<string, AudioBuffer> | null = null;
+  private hildLoading: Promise<void> | null = null;
+
+  private loadHildegard() {
+    this.hildLoading ??= (async () => {
+      const bufs: Record<string, AudioBuffer> = {};
+      await Promise.all(
+        HILDEGARD_SETS.flatMap((set) =>
+          HILDEGARD_SAMPLES.map(async (n) => {
+            bufs[`${set}/${n}`] = await loadBuffer(`hildegard/${set}/${n}.mp3`);
+          }),
+        ),
+      );
+      this.hildBufs = bufs;
+    })().catch(() => {
+      this.hildLoading = null;
+    });
+    return this.hildLoading;
+  }
+
+  /** One sung note from the recorded choir; long notes are relayed between overlapping takes. */
+  private hildNote(set: string, t: number, dur: number, midi: number, cents: number, level: number, attack: number, release: number) {
+    const bufs = this.hildBufs;
+    if (!bufs) return;
+    // The nearest recorded note at or below, raised by at most a semitone.
+    let base = midi;
+    while (!HILDEGARD_SAMPLES.includes(midiName(base)) && base > midi - 2) base--;
+    const buf = bufs[`${set}/${midiName(base)}`];
+    if (!buf) return;
+    const rate = Math.pow(2, (midi - base + cents / 100) / 12);
+    const usable = (buf.duration - 0.5) / rate; // before the recording's own fade
+    const seg = Math.min(dur + 0.12, usable);
+    const g = this.ctx.createGain();
+    g.connect(this.droneBus);
+    for (let at = 0; at < dur + 0.12; at += seg - 0.6) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      src.playbackRate.value = rate;
+      const sg = this.ctx.createGain();
+      const s0 = t + at;
+      const a = at === 0 ? attack : 0.6;
+      const end = Math.min(s0 + seg, t + dur + 0.12);
+      sg.gain.setValueAtTime(0, s0);
+      sg.gain.linearRampToValueAtTime(1, s0 + a);
+      sg.gain.setValueAtTime(1, Math.max(s0 + a, end - 0.6));
+      sg.gain.linearRampToValueAtTime(end >= t + dur + 0.1 ? 1 : 0, end);
+      src.connect(sg).connect(g);
+      src.start(s0, 0.05);
+      src.stop(end + release * 2);
+      if (seg <= 0.7) break;
+    }
+    g.gain.setValueAtTime(level * 4, t);
+    g.gain.setValueAtTime(level * 4, t + dur + 0.1);
+    g.gain.setTargetAtTime(0, t + dur + 0.1, release / 3);
   }
 
   /**

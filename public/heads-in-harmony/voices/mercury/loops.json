@@ -14,31 +14,10 @@
   "label": "Darbuka"
  },
  {
-  "file": "mercury/loop3.wav",
-  "bars": 4,
-  "gain": 1.0,
-  "take": 3,
-  "label": "Hand drums"
- },
- {
-  "file": "mercury/loop4.wav",
-  "bars": 4,
-  "gain": 1.0,
-  "take": 4,
-  "label": "Kecak"
- },
- {
   "file": "mercury/loop5.wav",
   "bars": 4,
   "gain": 1.0,
   "take": 5,
   "label": "Samba"
- },
- {
-  "file": "mercury/loop6.wav",
-  "bars": 4,
-  "gain": 1.0,
-  "take": 6,
-  "label": "Tabla"
  }
 ]
