@@ -56,6 +56,36 @@ const isExtra = (i: Item): i is Extra => i === "bells" || i === "horns";
 const AUTO_TICK_MS = 6000;
 
 /** A falling flake: a soft dot, or now and then a small six-armed crystal. */
+/**
+ * iPhones mute Web Audio when the ring/silent switch is on silent, even with
+ * the volume up. Playing an ordinary (silent) <audio> element from the tap,
+ * and asking for a "playback" audio session where Safari supports it, moves
+ * the page into the media channel, so the choir plays like a video would.
+ */
+let silentLoop: HTMLAudioElement | null = null;
+function unlockAudioOutput() {
+  try {
+    const nav = navigator as Navigator & { audioSession?: { type: string } };
+    if (nav.audioSession) nav.audioSession.type = "playback";
+  } catch {}
+  if (silentLoop) return;
+  // 0.1 s of silence as a tiny WAV, made here rather than fetched.
+  const n = 800;
+  const buf = new ArrayBuffer(44 + n);
+  const v = new DataView(buf);
+  const str = (o: number, s: string) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  str(0, "RIFF"); v.setUint32(4, 36 + n, true); str(8, "WAVE"); str(12, "fmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+  str(36, "data"); v.setUint32(40, n, true);
+  for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
+  const a = new Audio(URL.createObjectURL(new Blob([buf], { type: "audio/wav" })));
+  a.loop = true;
+  a.setAttribute("playsinline", "");
+  a.play().catch(() => {});
+  silentLoop = a;
+}
+
 /** How long the welcome card takes to fade away once play is pressed. */
 const INTRO_FADE_MS = 1400;
 
@@ -462,7 +492,10 @@ export default function HeadsInHarmony({ to }: { to?: string | null } = {}) {
     if (closingAtRef.current) return;
     closingAtRef.current = performance.now();
     setClosing(true);
-    getChoir().swell(3);
+    unlockAudioOutput();
+    const choir = getChoir();
+    void choir.ctx.resume();
+    choir.swell(3);
     playAll();
     window.setTimeout(() => setIntro(false), INTRO_FADE_MS);
   }, [playAll, getChoir]);
