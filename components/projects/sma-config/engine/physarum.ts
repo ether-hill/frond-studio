@@ -25,13 +25,14 @@ export interface Params {
   bg: string;
   lo: string;
   hi: string;
-  spawn: "center" | "ring" | "random";
+  spawn: "center" | "ring" | "ringOut" | "random" | "horizon" | "top" | "bottom";
   // multi-species / interaction
   species: number; // 1..3
   avoid: number; // cross-species repulsion 0..1
   mouseFood: number; // food strength (0 = disabled)
   foodRadius: number; // px
-  displayMode: "palette" | "rgb";
+  /** palette / rgb (V1); the rest are V4's single-ramp modes over the total trail of every species. */
+  displayMode: "palette" | "rgb" | "mono" | "grey" | "yellows" | "sepia" | "neon";
   colR: string;
   colG: string;
   colB: string;

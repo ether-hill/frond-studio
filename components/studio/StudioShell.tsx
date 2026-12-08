@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 /**
  * StudioShell — the GLOBAL MASTER TEMPLATE for all visualisation / generative /
@@ -121,9 +121,13 @@ type Props = {
   scaffold: string;
   /** Lazily import the engine and return its mount fn (client-only). */
   load: () => Promise<(root: HTMLElement) => (() => void) | void>;
+  /** Optional: rendered above the title (e.g. a version switcher). */
+  nav?: ReactNode;
+  /** Optional: set as data-version on .studio-root, for per-version styling. */
+  variant?: string;
 };
 
-export default function StudioShell({ title, intro, scaffold, load }: Props) {
+export default function StudioShell({ title, intro, scaffold, load, nav, variant }: Props) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -141,8 +145,9 @@ export default function StudioShell({ title, intro, scaffold, load }: Props) {
   return (
     <>
       <style dangerouslySetInnerHTML={{ __html: STUDIO_CSS }} />
-      <div className="studio-root">
+      <div className="studio-root" data-version={variant}>
         <header className="studio-head">
+          {nav}
           <h1 className="studio-title">{title}</h1>
           <p className="studio-intro">{intro}</p>
         </header>
