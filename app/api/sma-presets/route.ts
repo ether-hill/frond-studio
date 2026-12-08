@@ -7,6 +7,9 @@ import { createHash, randomBytes } from "node:crypto";
  * everyone sees it. The one who saved it gets an edit key (kept in their
  * browser) and only that key can update or delete it.
  *
+ * SMA_PRESETS_ADMIN_KEY (env), sent as the key, can delete any preset
+ * (moderation).
+ *
  * One Upstash hash, field = preset id, value = the stored preset. Same store
  * as the votes (lib/votes.ts).
  */
@@ -82,7 +85,9 @@ async function owned(body: Record<string, unknown> | null) {
   const key = String(body.key ?? "");
   if (!ID_RE.test(id) || !key) return null;
   const it = parse(await redis.hget(HASH, id));
-  return it && it.keyHash === hashKey(key) ? it : null;
+  if (!it) return null;
+  const admin = process.env.SMA_PRESETS_ADMIN_KEY;
+  return it.keyHash === hashKey(key) || (admin && admin.length >= 16 && key === admin) ? it : null;
 }
 
 /** Update your own preset: { id, key, snap } */
