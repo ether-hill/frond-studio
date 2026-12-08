@@ -14,9 +14,10 @@
 //   · UNDO / REDO (⌘Z / ⇧⌘Z, Ctrl+Z / Ctrl+Y) over every edit in the panel,
 //     preset picks and RANDOMISE.
 //   · SAVED PRESETS: every setting (behaviour, look, auto drift, stage, seed,
-//     soundscape, export) under a name, kept in this browser and listed in the
+//     soundscape, export) under a name, shared with everyone and listed in the
 //     preset menu; also as a share link or a .json file.
 import GUI from "lil-gui";
+import * as Shared from "../sharedPresets";
 import { Physarum, DEFAULTS, type Params, type StageSpec } from "./physarum";
 import { Cosmic } from "../engine/cosmic";
 import { VERSIONS, VERSION_BY_ID, HERO_VERSION_ID, type Version } from "../engine/versions";
@@ -208,13 +209,8 @@ function syncPadding() {
   showEstimate();
 }
 
-// ---- saved presets (this browser) ----
-interface SavedPreset { id: string; name: string; savedAt: string; snap: Snapshot; }
-const SAVED_KEY = "sma-v3-saved";
-function readSaved(): SavedPreset[] {
-  try { const v = JSON.parse(localStorage.getItem(SAVED_KEY) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; }
-}
-function writeSaved(list: SavedPreset[]) { localStorage.setItem(SAVED_KEY, JSON.stringify(list)); }
+// ---- saved presets (shared with everyone through the server: ../sharedPresets) ----
+const readSaved = () => Shared.readSaved<Snapshot>();
 
 const encode = (s: Snapshot) => encodeURIComponent(btoa(JSON.stringify(s)));
 const decode = (str: string): Snapshot => JSON.parse(atob(decodeURIComponent(str)));
@@ -860,10 +856,10 @@ function populatePresets(id: AlgoId) {
   const saved = readSaved();
   if (saved.length) {
     const g = document.createElement("optgroup");
-    g.label = "Saved";
+    g.label = "Shared presets";
     for (const it of saved) {
       const o = document.createElement("option");
-      o.value = it.id; o.textContent = it.name; g.appendChild(o);
+      o.value = it.id; o.textContent = it.name + (Shared.isMine(it.id) ? " (yours)" : ""); g.appendChild(o);
     }
     versionSel.appendChild(g);
   }
@@ -1022,42 +1018,38 @@ function applySnapshot(s: Snapshot) {
 
 const fShare = gui.addFolder("Save preset");
 const selectedSaved = () => (versionSel.value.startsWith("u-") ? versionSel.value : null);
-function saveAs(name: string, snap: Snapshot): string {
-  const id = "u-" + Date.now().toString(36);
-  const list = readSaved();
-  list.push({ id, name, savedAt: new Date().toISOString(), snap: { ...snap, name } });
-  writeSaved(list);
+async function saveAs(name: string, snap: Snapshot): Promise<string> {
+  const p = await Shared.create(name, snap);
   populatePresets(algoId);
-  versionSel.value = id;
-  localStorage.setItem("p3v3-version", id);
-  return id;
+  versionSel.value = p.id;
+  localStorage.setItem("p3v3-version", p.id);
+  return p.id;
 }
+const errMsg = (e: unknown) => (e instanceof Error ? e.message : "couldn't reach the server");
 const fileSlug = (n: string) => n.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "preset";
 const shareCtl = {
-  save: () => {
+  save: async () => {
     const base = selectedSaved() ? readSaved().find((x) => x.id === selectedSaved())?.name : current.label.replace(/^v\d+\s*·\s*/, "");
     const name = window.prompt("Name this preset", `${base} · ${stage.shape}`);
     if (!name?.trim()) return;
-    saveAs(name.trim(), snapshot());
-    flash(saveBtn, "✓ saved", "save preset…");
+    flash(saveBtn, "saving…", "save preset…");
+    try { await saveAs(name.trim(), snapshot()); flash(saveBtn, "✓ saved for everyone", "save preset…"); }
+    catch (e) { flash(saveBtn, errMsg(e), "save preset…", 4000); }
   },
-  update: () => {
+  update: async () => {
     const id = selectedSaved();
     if (!id) { flash(updateBtn, "pick a saved preset first", "update saved preset"); return; }
-    const list = readSaved();
-    const it = list.find((x) => x.id === id);
-    if (!it) return;
-    it.snap = { ...snapshot(), name: it.name };
-    it.savedAt = new Date().toISOString();
-    writeSaved(list);
-    flash(updateBtn, "✓ updated", "update saved preset");
+    if (!Shared.isMine(id)) { flash(updateBtn, "only its creator can update it: save a copy instead", "update saved preset", 3500); return; }
+    try { await Shared.update(id, snapshot()); flash(updateBtn, "✓ updated", "update saved preset"); }
+    catch (e) { flash(updateBtn, errMsg(e), "update saved preset", 4000); }
   },
-  remove: () => {
+  remove: async () => {
     const id = selectedSaved();
     if (!id) { flash(removeBtn, "pick a saved preset first", "delete saved preset"); return; }
+    if (!Shared.isMine(id)) { flash(removeBtn, "only its creator can delete it", "delete saved preset", 3500); return; }
     const it = readSaved().find((x) => x.id === id);
-    if (!it || !window.confirm(`Delete "${it.name}"?`)) return;
-    writeSaved(readSaved().filter((x) => x.id !== id));
+    if (!it || !window.confirm(`Delete "${it.name}" for everyone?`)) return;
+    try { await Shared.remove(id); } catch (e) { flash(removeBtn, errMsg(e), "delete saved preset", 4000); return; }
     populatePresets(algoId);
     versionSel.value = current.id;
     localStorage.setItem("p3v3-version", current.id);
@@ -1080,7 +1072,7 @@ const shareCtl = {
   },
   load: () => fileInput.click(),
 };
-function flash(c: any, msg: string, back: string) { c.name(msg); setTimeout(() => c.name(back), 1600); }
+function flash(c: any, msg: string, back: string, ms = 1600) { c.name(msg); setTimeout(() => c.name(back), ms); }
 const saveBtn = fShare.add(shareCtl, "save").name("save preset…");
 const updateBtn = fShare.add(shareCtl, "update").name("update saved preset");
 const removeBtn = fShare.add(shareCtl, "remove").name("delete saved preset");
@@ -1089,7 +1081,7 @@ fShare.add(shareCtl, "download").name("download .json");
 fShare.add(shareCtl, "load").name("load .json");
 const saveNote = document.createElement("div");
 saveNote.className = "studio-exportnote";
-saveNote.textContent = "A preset keeps everything: behaviour, look, auto drift, stage, seed, soundscape and export settings. Saved presets live in this browser, under Saved in the preset menu; download a .json to keep or share one.";
+saveNote.textContent = "A preset keeps everything: behaviour, look, auto drift, stage, seed, soundscape and export settings. Saved presets are shared with everyone, under Shared presets in the preset menu. Only the browser that saved a preset can update or delete it; anyone can save a copy. Download a .json to keep one offline.";
 fShare.domElement.querySelector(".children")?.appendChild(saveNote);
 
 const fileInput = document.createElement("input");
@@ -1103,7 +1095,7 @@ fileInput.addEventListener("change", async () => {
     const snap = JSON.parse(await f.text()) as Snapshot;
     applySnapshot(snap);
     // a loaded file joins the saved presets, so it is in the menu from now on
-    if (snap.ver === 3) saveAs(snap.name || f.name.replace(/\.json$/i, ""), snap);
+    if (snap.ver === 3) saveAs(snap.name || f.name.replace(/\.json$/i, ""), snap).catch((e) => console.error("couldn't share the preset", e));
     commitHistory();
   } catch (e) { console.error("bad settings file", e); }
   fileInput.value = "";
@@ -1482,6 +1474,14 @@ setPlaying(true);
 showStageControls();
 showEstimate();
 if (lastId?.startsWith("u-") && readSaved().some((x) => x.id === lastId)) versionSel.value = lastId;
+// pull the shared list from the server, keeping whatever is selected
+Shared.refresh().then(() => {
+  if (__stopped) return;
+  const sel = versionSel.value;
+  populatePresets(algoId);
+  versionSel.value = sel;
+  if (!versionSel.value) versionSel.value = current.id;
+}).catch(() => { /* offline: the cached list stays */ });
 commitHistory(); // the starting point
 showPerf();
 // Per-row toggles: 🎲 = RANDOMISE may change it, ♩ = the metronome remixes it.
