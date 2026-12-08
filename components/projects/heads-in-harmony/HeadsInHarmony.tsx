@@ -307,9 +307,8 @@ export default function HeadsInHarmony({ to }: { to?: string | null } = {}) {
     url.searchParams.set("play", id);
     window.history.replaceState(null, "", url);
   }, []);
-  // The variants box starts folded on phones and tablets, open on wide screens.
+  // The variants box starts folded; click "Variants" to open it.
   const [variantsOpen, setVariantsOpen] = useState(false);
-  useEffect(() => setVariantsOpen(window.matchMedia("(min-width: 1100px)").matches), []);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   // The house in white line behind the choir: our SVG redraw, the original
