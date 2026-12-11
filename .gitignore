@@ -35,3 +35,6 @@ next-env.d.ts
 
 # raw video source drops — only the optimised copies in /public are committed
 /video/
+
+# local store for holiday card messages (dev only)
+/.data
