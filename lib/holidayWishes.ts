@@ -25,7 +25,7 @@ export type PublicWish = { id: string; text: string; from: string };
 export const MAX_WISH = 200;
 export const MAX_FROM = 40;
 
-const WF_TOKEN = process.env.WEBFLOW_API_TOKEN;
+const WF_TOKEN = process.env.WEBFLOW_API_TOKEN?.trim();
 const WF_COLLECTION = process.env.WEBFLOW_WISHES_COLLECTION_ID;
 const WF_WISH = process.env.WEBFLOW_WISH_FIELD || "wish";
 const WF_FROM = process.env.WEBFLOW_FROM_FIELD || "from";
