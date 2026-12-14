@@ -1044,12 +1044,13 @@ html.isfull .fsbar .fsrow select{-webkit-appearance:none;appearance:none;padding
    to flash for a moment: the home page is transparent until its look is set and slides 12px as it settles) */
 html.athome .wrap,html.athome #trybox{visibility:hidden}
 html.athome .intro{transform:none !important}
-.smallnote{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;background:var(--bg)}
+.smallnote{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.6)}
+html.mob .smallnote h2{font-size:20px}html.mob .smallnote p{font-size:13px}html.mob .smallnote button{font-size:13px;height:38px}
 .smallnote > div{max-width:420px;background:var(--card);color:var(--ink);padding:22px 22px 20px;border:1px solid var(--ink)}
 html.blocked body > *:not(.smallnote){display:none !important}
 html.blocked,html.blocked body{overflow:hidden;min-width:0 !important;width:auto !important}
 .smallnote h2{margin:0 0 8px;font:800 24px var(--display);letter-spacing:-.02em}
-.smallnote p{margin:0;font-size:16px;line-height:1.45;color:var(--soft)}
+.smallnote p{margin:0 0 14px;font-size:16px;line-height:1.45;color:var(--soft)}
 .smallnote button{font:600 16px "Instrument Sans",sans-serif;height:44px;padding:0 18px;background:var(--ink);color:var(--bg);border:1px solid var(--ink);cursor:pointer}
 html.athome .intro .topline,html.athome .intro #home-classic,html.athome .intro .introfoot{display:none !important}
 /* the home card's logo has the same proportions as the navbar's: dots as tall as the capitals, on the baseline */
@@ -4417,6 +4418,15 @@ function mobDock(){
   for (const el of [$('play'), $('autobtn'), $('restart'), $('picker'), document.querySelector('.famctl')]) if (el) bar.appendChild(el);
 }
 mobCheck(); addEventListener('resize', mobCheck);
+// phones and tablets: say once per visit that it is better on a computer, and let people carry on
+(function(){
+  let seen = false; try { seen = sessionStorage.getItem('wc-small') === '1'; } catch (e) {}
+  const touch = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
+  if ((!touch && !MOB.on) || seen) return;
+  document.body.insertAdjacentHTML('beforeend', `<div class="smallnote" id="smallnote" role="dialog" aria-label="Better on a computer"><div><h2>What’s Cookin’</h2>
+    <p>This is not adjusted for phones and tablets yet. It is better on a computer.</p><button type="button" id="smallgo">Continue anyway</button></div></div>`);
+  $('smallgo').onclick = () => { $('smallnote').remove(); try { sessionStorage.setItem('wc-small', '1'); } catch (e) {} };
+})();
 new MutationObserver(() => { if (MOB.on && [$('play'), $('autobtn'), $('restart'), $('picker'), document.querySelector('.famctl')].some(el => el && el.parentNode !== $('mobbar'))) mobDock(); }).observe(document.querySelector('.wrap'), { childList: true, subtree: true });
 // the little i beside a menu: hover (or tap) to read what that menu leaves out
 document.body.insertAdjacentHTML('beforeend', '<div class="tipbox" id="tipbox" role="tooltip" hidden></div>');
