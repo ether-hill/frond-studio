@@ -5,6 +5,7 @@
 <base href="/lab/whats-cookin/">
 <link rel="preload" href="core.json" as="fetch" crossorigin>
 <meta name="description" content="Listen to 160 years of cooking: how ingredients rise and fall through the cookbooks on the Internet Archive, turned into music.">
+<script>document.documentElement.dataset.v = new URLSearchParams(location.search).get("v") === "dark" ? "dark" : "light";</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>What’s Cookin’</title>
@@ -1048,6 +1049,7 @@ html.athome .intro{transform:none !important}
 .smallnote h2{margin:0 0 8px;font:800 24px var(--display);letter-spacing:-.02em}
 .smallnote p{margin:0 0 16px;font-size:16px;line-height:1.45;color:var(--soft)}
 .smallnote button{font:600 16px "Instrument Sans",sans-serif;height:44px;padding:0 18px;background:var(--ink);color:var(--bg);border:1px solid var(--ink);cursor:pointer}
+html.athome .intro .topline,html.athome .intro #home-classic,html.athome .intro .introfoot{display:none !important}
 /* the variants box */
 #dg-try{display:none}
 .trybox{position:fixed;right:14px;bottom:14px;z-index:400;width:236px;background:var(--card);color:var(--ink);border:1px solid var(--ink);box-shadow:0 10px 30px rgba(0,0,0,.22);font:400 13px "Instrument Sans",sans-serif}
@@ -1238,7 +1240,7 @@ html[data-v="dark"] .tabs button[aria-selected="true"]{color:var(--ink)}
 </head>
 <body>
 
-<div class="intro" id="intro"><div class="in">
+<div class="intro" id="intro" data-home="rows"><div class="in">
   <div class="topline"><span class="brand"><svg class="logo" width="24" height="22" viewBox="0 0 24 22" aria-hidden="true"><g fill="currentColor"><circle cx="4" cy="18" r="2.6"/><circle cx="12" cy="18" r="2.6"/><circle cx="12" cy="11" r="2.6"/><circle cx="20" cy="18" r="2.6"/><circle cx="20" cy="11" r="2.6"/></g><circle cx="20" cy="4" r="2.6" fill="var(--focus)"/></svg>What’s Cookin’</span><span style="font-size:15px;color:var(--soft)">Cookbooks on the Internet Archive, 1850 to 2009</span></div>
   <div id="home-classic">
   <div class="hero">
@@ -2225,7 +2227,6 @@ function drawWall(G, S, fc, opt = {}){
   g.textAlign = 'left'; g.fillStyle = CC.ink; g.font = '700 22px "Bricolage Grotesque", "Instrument Sans", sans-serif'; g.fillText(FOCUS_STYLE[focus].sub, 4, 20);
   g.textAlign = 'right'; g.font = '13px "Instrument Sans", sans-serif'; g.fillStyle = CC.soft;
   const withPage = notes.filter(n => n.page).length;
-  g.fillText(gm > .5 ? 'below: the ingredients cooked with it, one square per recipe' : WALL.morph && !toRidge ? 'each page becomes a square: the word it mentions' : `every recipe in the score, ${withPage} of ${notes.length} as their scanned page · grouped by decade · press play`, W - G.R, 18);
 }
 // ---- Squares and Dots: one row per ingredient, all in the same unit. Each square (or dot) is one recipe: in the
 // top row a recipe that mentions the main ingredient, in each row below a recipe in that column that also uses
@@ -3705,22 +3706,26 @@ function resetPanel(){ resetDishes();
 }
 // before play the panel shows one real page: from the ingredient's busiest decade, preferably one with a picture
 // of the dish printed beside the marked word, so it is never an empty box
-function featurePage(){
-  if (!D || !notes.length) return;
+function featureCands(){
   const peak = D.decades[focus].reduce((a, b) => b.per10k > a.per10k ? b : a).decade;
   // search every mention of it, not only those in the score, for a page that is really about it
   const P = D.notes[focus].filter(n => n.page && (!VEGAN || isVegan(n))).map(n => (n.dec ??= Math.floor(n.year / 10) * 10, n)), inPeak = P.filter(n => n.dec === peak);
   // the recipe should be about the ingredient: its name says so (Celery Soup, Stuffed Celery), or its pictured dish does
   const rx = new RegExp(D.focus[focus].pattern, 'i'), named = n => n.title && rx.test(n.title), pictured = n => { const d = dishOnPage(n); return d && rx.test((d.what || '') + ' ' + (d.caption || '')); };
   const about = n => named(n) || pictured(n);
-  const local = n => !/^https?:/.test(n.page.img), dist = n => Math.abs(n.dec - peak);
+  const local = n => !!n.page.s || !/^https?:/.test(n.page.img), dist = n => Math.abs(n.dec - peak);
   // a hand-picked page for each: a dish with character, ideally with its picture on the page
   const FEATURE = { jello:['Perfection Salad', 1900], garlic:['Chicken Stewed in Garlic Sauce', 1972], curry:['Curry of Lobsters or Prawns', 1856],
     nutmeg:['Holiday Plum Pudding', 1929], margarine:['Souffle', 1920], mayonnaise:['Cucumber Salad', 1915], pineapple:['Pineapple Jelly Salad', 1923], celery:['Turkey Stewed with Celery', 1867] };
   const fav = FEATURE[focus] && P.find(n => n.title === FEATURE[focus][0] && n.year === FEATURE[focus][1]);
   const order = [...(fav ? [fav] : []),...P.filter(n => dishOnPage(n) && about(n)), ...P.filter(named).sort((a, b) => (local(b) - local(a)) * 40 + dist(a) - dist(b)),
     ...inPeak.filter(dishOnPage), ...inPeak.filter(n => n.title), ...inPeak, ...P];
-  const cands = [...new Set(order)].slice(0, 12), want = focus;
+  const list = [...new Set(order)].slice(0, 12), kept = list.find(n => n.page.s); // one whose small copy is kept on the site goes first: it shows at once
+  return { cands: kept ? [kept, ...list.filter(n => n !== kept)] : list, fav, peak };
+}
+function featurePage(){
+  if (!D || !notes.length) return;
+  const { cands, fav, peak } = featureCands(), want = focus;
   // try them in order; if a page will not load (or is slow), move on to the next
   const tryAt = i => { const pick = cands[i]; if (!pick || focus !== want || playing || shownPage) return;
     const im = new Image(); let done = false; const next = () => { if (!done){ done = true; tryAt(i + 1); } };
@@ -3958,6 +3963,7 @@ function filterRecipes(){
   $('found').textContent = `${list.length.toLocaleString('en-GB')} passages from ${books.toLocaleString('en-GB')} cookbooks, ${list.filter(n=>n.title).length.toLocaleString('en-GB')} under a recipe name`;
   renderGrid();
 }
+let gridRun = 0;
 function renderGrid(){
   const grid = $('grid'); grid.innerHTML = '';
   const frag = document.createDocumentFragment(), thumbs = [];
@@ -3971,20 +3977,23 @@ function renderGrid(){
       <div class="meta">${b.year} · ${esc(clip(b.title, 70))}</div>
       <div class="ex">${markup(n)}</div>
       <div class="tags">${tags}</div>${n.lend ? '<div class="meta">Lend-only book: words from the Archive\'s search</div>' : ''}</div>`;
-    if (n.page) thumbs.push([el.querySelector('.thumb'), n.page]);
+    if (n.page) thumbs.push([el.querySelector('.thumb'), n.page, n]);
     el.onclick = () => openDetail(n);
     frag.appendChild(el);
   }
   grid.appendChild(frag);
-  // each thumbnail is the page itself, zoomed onto the word
-  for (const [th, p] of thumbs){
+  // each thumbnail is the page itself, zoomed onto the word. A crop from the sheet already loaded shows at once; the
+  // pages themselves (a small size from the Archive) then load six at a time, from the top of the list down
+  const run = ++gridRun, queue = [];
+  for (const [th, p, n] of thumbs){
     const [l,tp,r,bt] = bbox(p);
     const tw = th.clientWidth || 260, thh = 130, bw = tw / .55, bh = bw * p.h/p.w;
     const cx = (l+r)/2/p.w * bw, cy = (tp+bt)/2/p.h * bh;
-    th.style.backgroundImage = `url("${pageSrc(p)}")`;
-    th.style.backgroundSize = `${bw}px ${bh}px`;
-    th.style.backgroundPosition = `${Math.min(0, Math.max(tw-bw, tw/2-cx))}px ${Math.min(0, Math.max(thh-bh, thh/2-cy))}px`;
+    const sp = spriteOf(n); if (sp){ const k = tw / sp.t; th.style.backgroundImage = `url("${sp.im.src}")`; th.style.backgroundSize = `${sp.im.naturalWidth * k}px ${sp.im.naturalHeight * k}px`; th.style.backgroundPosition = `${-sp.x * k}px ${-sp.y * k - (tw - thh) / 2}px`; }
+    queue.push(() => new Promise(done => { const src = pageSrc(smallSrc(p)), im = new Image(); im.onload = () => { if (run === gridRun){ th.style.backgroundImage = `url("${src}")`; th.style.backgroundSize = `${bw}px ${bh}px`; th.style.backgroundPosition = `${Math.min(0, Math.max(tw-bw, tw/2-cx))}px ${Math.min(0, Math.max(thh-bh, thh/2-cy))}px`; } done(); }; im.onerror = done; setTimeout(done, 8000); im.src = src; }));
   }
+  const pump = () => { if (run !== gridRun) return; const job = queue.shift(); if (job) job().then(pump); };
+  for (let i = 0; i < 6; i++) pump();
   // pages: first, last, and the two either side of this one
   const P = $('more'), cur = R.page;
   if (pages < 2){ P.innerHTML = ''; } else {
