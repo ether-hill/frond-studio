@@ -1679,7 +1679,7 @@ function rnd(seed){ let s = 0; for (const c of seed) s = (s*31 + c.charCodeAt(0)
 // ---- starting up. On the published site the data comes packed: core.json first (small: the numbers and the pages of
 // the home page, so that shows at once), then one file per ingredient, all fetched together. On this machine the one
 // big data.json is used as before.
-let PACKED = false, HOME = null; const TILE = {}; let dataIn = null; const whenData = new Promise(r => { dataIn = r; });
+let FIRSTPAGE = [], FIRSTSRC = {}; let PACKED = false, HOME = null; const TILE = {}; let dataIn = null; const whenData = new Promise(r => { dataIn = r; });
 function boot(d, dd){
   DISHES = Array.isArray(dd) ? dd.filter(x => x.file) : [];
   D = d; for (const k in D.notes) D.notes[k].forEach(fixScan);
@@ -1702,14 +1702,16 @@ function boot(d, dd){
 const getJ = u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null);
 getJ('core.json').then(core => {
   if (!core) return Promise.all([fetch('data.json').then(r => r.json()), getJ('dishes.json')]).then(([d, dd]) => boot(d, dd || []));
-  PACKED = true; HOME = core.home; for (const k in HOME) for (const n of HOME[k]){ n.k = k; if (n.page.t) TILE[n.page.img] = n.page.t; }
+  PACKED = true; FIRSTSRC = core.first || {}; HOME = core.home; for (const k in HOME) for (const n of HOME[k]){ n.k = k; if (n.page.t) TILE[n.page.img] = n.page.t; }
   DARKEDGE = new Set(core.darkedge || []); PICPAGES = new Set(core.picpages || []); DISHES = (core.dishes || []).filter(x => x.file);
   D = { built: core.built, method: core.method, focus: core.focus, companions: core.companions, decades: core.decades, notes: {}, books: {} };
   for (const k of Object.keys(D.focus)) if (!FOCUS_STYLE[k]) FOCUS_STYLE[k] = { color:'#9aa9b8', sub:D.focus[k].label, lead:'mallet', question:'' };
   { const hk = decodeURIComponent(location.hash.slice(1)); loadSprite(core.focus[hk] ? hk : focus); } // the opening ingredient's sheet of crops, asked for at once
   buildIntro(); buildHome();                                   // the home page is up before the recipes have arrived
   return Promise.all(Object.keys(D.focus).map(k => getJ(`n/${k}.json`).then(o => { D.notes[k] = (o && o.notes) || []; Object.assign(D.books, (o && o.books) || {}); })))
-    .then(() => boot(D, core.dishes || [])).then(() => setTimeout(() => Object.keys(D.focus).forEach(k => loadSprite(k, true)), 2500)); // then every other ingredient's very small sheet, so any of them opens at once
+    .then(() => boot(D, core.dishes || [])).then(() => { const ks = Object.keys(D.focus); ks.forEach(k => loadSprite(k, true));          // every ingredient's wall, ready before it is picked
+      FIRSTPAGE = Object.values(core.first || {}).map(src => { const im = new Image(); im.src = src; return im; }); // and the page each one opens with
+      let i = 0; const next = () => { const k = ks[i++]; if (k) loadSprite(k, false, next); }; setTimeout(next, 1500); });
 });
 
 function buildPicker(){
@@ -2160,20 +2162,25 @@ let pagesOn = false;
 const thumbQ = [], THUMB = 72; let thumbBusy = 0;
 // all of an ingredient's page crops come in one image (thumbs/<focus>.jpg), so they appear at once
 const SPRITES = {};
-// Published build: a very small sheet (16 px a crop, about 50 KB) arrives first and is drawn at once, then the sharp
-// one takes its place. Both are asked for together with the list of what is where, not one after the other.
-// lite: only the very small sheet, for ingredients that have not been opened yet.
-function loadSprite(k, lite){
+// Published build: every ingredient has a light sheet (32 px a crop, as sharp as the wall shows them) and a full one
+// (64 px, for the larger pictures). The light ones for all ingredients are fetched as soon as the page is up, so any
+// wall is there at once; the full ones follow quietly, one at a time.
+// lite: only the light sheet.
+function loadSprite(k, lite, then){
   let S = SPRITES[k];
   if (!S){ S = SPRITES[k] = { ready: false };
-    S._set = () => { const im = S._hi || S._lo; if (!S._ix || !im) return; Object.assign(S, S._ix, { im, size: im.naturalWidth / S._ix.cols, ready: true, sharp: im === S._hi, failed: false }); };
-    S._img = (slot, src) => { const im = new Image(); im.onload = () => { S[slot] = im; S._set(); }; im.onerror = () => { if (slot === '_hi' && !S.ready) S.failed = true; }; im.src = src; };
+    S._set = () => { const im = S._hi || S._lo; if (!S._ix || !im) return; const was = S.sharp; Object.assign(S, S._ix, { im, size: im.naturalWidth / S._ix.cols, ready: true, sharp: im === S._hi, failed: false }); if (S.sharp && !was && k === focus) document.querySelectorAll('[data-lo]').forEach(el => el._paint && el._paint()); };
+    S._img = (slot, src, done) => { const im = new Image(); im.onload = () => { S[slot] = im; S._set(); done && done(); }; im.onerror = () => { if (slot === '_hi' && !S.ready) S.failed = true; done && done(); }; im.src = src; };
     fetch(`thumbs/${k}.json`).then(r => r.ok ? r.json() : null).then(ix => { if (!ix){ S.failed = true; return; } S._ix = ix; S._set(); }).catch(() => { S.failed = true; });
     if (PACKED) S._img('_lo', `thumbs/${k}.s.webp`);
   }
-  if (!lite && !S._asked){ S._asked = true; S._img('_hi', PACKED ? `thumbs/${k}.webp` : `thumbs/${k}.jpg`); }
+  if (!lite && !S._asked){ S._asked = true; S._img('_hi', PACKED ? `thumbs/${k}.webp` : `thumbs/${k}.jpg`, then); } else if (then) then();
 }
-const spriteSharpOf = n => { const S = SPRITES[focus]; return S && S.sharp ? spriteOf(n) : null; }; // for small pictures set once in the page
+// a small picture in the page, cut from the sheet: from whichever sheet is in, and again when the full one arrives
+function paintFromSheet(th, n, apply){
+  th._paint = () => { if (th._done) return; const sp = spriteOf(n); if (!sp) return false; apply(sp); th.toggleAttribute('data-lo', !SPRITES[focus].sharp); return true; };
+  return th._paint();
+}
 function spriteOf(n){
   const S = SPRITES[focus]; if (!S || !S.ready) return null;
   const j = S.index[n.page.img]; if (j == null) return null;
@@ -3740,7 +3747,7 @@ function featureCands(){
   const fav = FEATURE[focus] && P.find(n => n.title === FEATURE[focus][0] && n.year === FEATURE[focus][1]);
   const order = [...(fav ? [fav] : []),...P.filter(n => dishOnPage(n) && about(n)), ...P.filter(named).sort((a, b) => (local(b) - local(a)) * 40 + dist(a) - dist(b)),
     ...inPeak.filter(dishOnPage), ...inPeak.filter(n => n.title), ...inPeak, ...P];
-  const list = [...new Set(order)].slice(0, 12), kept = list.find(n => n.page.s); // one whose small copy is kept on the site goes first: it shows at once
+  const list = [...new Set(order)].slice(0, 12), sharpOne = FIRSTSRC[focus] && P.find(n => n.page.s === FIRSTSRC[focus]), kept = sharpOne || list.find(n => n.page.s); // the page stored sharp for this ingredient opens it // one whose small copy is kept on the site goes first: it shows at once
   return { cands: kept ? [kept, ...list.filter(n => n !== kept)] : list, fav, peak };
 }
 function featurePage(){
@@ -3931,8 +3938,8 @@ function feed(n){
   ol.prepend(li);
   if (feedIn === 'slide'){ li.style.animation = 'none'; feedOff -= li.getBoundingClientRect().height; ol.style.setProperty('--off', feedOff + 'px'); } // comes in above the top; the list then scrolls down to it
   if (n.page){ // its page, zoomed onto the word: from the sheet of small crops already loaded, else the page itself
-    const th = li.querySelector('.fth'), sp = spriteSharpOf(n);
-    if (sp){ const k = 56 / sp.t; th.style.backgroundImage = `url("${sp.im.src}")`; th.style.backgroundSize = `${sp.im.naturalWidth * k}px ${sp.im.naturalHeight * k}px`; th.style.backgroundPosition = `${-sp.x * k}px ${-sp.y * k}px`; }
+    const th = li.querySelector('.fth');
+    if (paintFromSheet(th, n, sp => { const k = 56 / sp.t; th.style.backgroundImage = `url("${sp.im.src}")`; th.style.backgroundSize = `${sp.im.naturalWidth * k}px ${sp.im.naturalHeight * k}px`; th.style.backgroundPosition = `${-sp.x * k}px ${-sp.y * k}px`; })){}
     else cropTo(th, smallSrc(n.page), FOCUS_STYLE[focus].color);
   } else { // no page scan for this recipe: the cover of the book it is from, as the Archive shows it
     const th = li.querySelector('.fth'); th.style.backgroundImage = `url("https://archive.org/services/img/${encodeURIComponent(n.id)}")`; th.style.backgroundSize = 'cover'; th.style.backgroundPosition = 'center top'; th.title = 'The cover of the book';
@@ -4013,8 +4020,8 @@ function renderGrid(){
     const [l,tp,r,bt] = bbox(p);
     const tw = th.clientWidth || 260, thh = 130, bw = tw / .55, bh = bw * p.h/p.w;
     const cx = (l+r)/2/p.w * bw, cy = (tp+bt)/2/p.h * bh;
-    const sp = spriteSharpOf(n); if (sp){ const k = tw / sp.t; th.style.backgroundImage = `url("${sp.im.src}")`; th.style.backgroundSize = `${sp.im.naturalWidth * k}px ${sp.im.naturalHeight * k}px`; th.style.backgroundPosition = `${-sp.x * k}px ${-sp.y * k - (tw - thh) / 2}px`; }
-    queue.push(() => new Promise(done => { const src = pageSrc(smallSrc(p)), im = new Image(); im.onload = () => { if (run === gridRun){ th.style.backgroundImage = `url("${src}")`; th.style.backgroundSize = `${bw}px ${bh}px`; th.style.backgroundPosition = `${Math.min(0, Math.max(tw-bw, tw/2-cx))}px ${Math.min(0, Math.max(thh-bh, thh/2-cy))}px`; } done(); }; im.onerror = done; setTimeout(done, 8000); im.src = src; }));
+    paintFromSheet(th, n, sp => { const k = tw / sp.t; th.style.backgroundImage = `url("${sp.im.src}")`; th.style.backgroundSize = `${sp.im.naturalWidth * k}px ${sp.im.naturalHeight * k}px`; th.style.backgroundPosition = `${-sp.x * k}px ${-sp.y * k - (tw - thh) / 2}px`; });
+    queue.push(() => new Promise(done => { const src = pageSrc(smallSrc(p)), im = new Image(); im.onload = () => { if (run === gridRun){ th._done = true; th.style.backgroundImage = `url("${src}")`; th.style.backgroundSize = `${bw}px ${bh}px`; th.style.backgroundPosition = `${Math.min(0, Math.max(tw-bw, tw/2-cx))}px ${Math.min(0, Math.max(thh-bh, thh/2-cy))}px`; } done(); }; im.onerror = done; setTimeout(done, 8000); im.src = src; }));
   }
   const pump = () => { if (run !== gridRun) return; const job = queue.shift(); if (job) job().then(pump); };
   for (let i = 0; i < 6; i++) pump();
