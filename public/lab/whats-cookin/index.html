@@ -1050,6 +1050,9 @@ html.athome .intro{transform:none !important}
 .smallnote p{margin:0 0 16px;font-size:16px;line-height:1.45;color:var(--soft)}
 .smallnote button{font:600 16px "Instrument Sans",sans-serif;height:44px;padding:0 18px;background:var(--ink);color:var(--bg);border:1px solid var(--ink);cursor:pointer}
 html.athome .intro .topline,html.athome .intro #home-classic,html.athome .intro .introfoot{display:none !important}
+/* the home card's logo has the same proportions as the navbar's: dots as tall as the capitals, on the baseline */
+.hbrand .brand{align-items:baseline !important;gap:7px !important;font-size:22px !important;line-height:1}
+.hbrand .brand .logo{width:18px !important;height:16.5px !important;transform:translateY(.4px);flex:none}
 /* the variants box */
 #dg-try{display:none}
 .trybox{position:fixed;right:14px;bottom:14px;z-index:400;width:236px;background:var(--card);color:var(--ink);border:1px solid var(--ink);box-shadow:0 10px 30px rgba(0,0,0,.22);font:400 13px "Instrument Sans",sans-serif}
@@ -1475,7 +1478,7 @@ html[data-v="dark"] .tabs button[aria-selected="true"]{color:var(--ink)}
   <div class="sheetbox" id="sheetbox"></div>
 </div>
 
-<script src="ks-engine.js?v=22"></script>
+<script src="ks-engine.js?v=23"></script>
 <script>
 // =====================================================================================
 // setup
@@ -4247,8 +4250,9 @@ document.addEventListener('click', e => { const i = e.target.closest && e.target
 // Play all: when one ingredient's song ends the next begins, in the order of the home page, round and round
 let autoNext = true, nextTimer = 0;
 // the soundscapes in families: with Play all, each new ingredient gets the next song of the family you chose
-const FAMILIES = { islands: ['hula3', 'kron3', 'stomp3', 'waltz3', 'pacific3', 'reggae3', 'dub3', 'calung3', 'hawaii', 'kroncong', 'serenade', 'pacific', 'ambon', 'stomp', 'waltz', 'lagoon', 'twin', 'calung'],
-  electro: ['electro3', 'motor3', 'e8083', 'computer', 'autobahn', 'e808', 'electro', 'plastik', 'minus', 'cosmic'], };
+const FAMILIES = { // the order is the order they play in with Play all
+  islands: ['hawaii', 'calung', 'cosmic', 'pacific', 'pacific3', 'stomp3', 'hula3', 'kron3', 'waltz3', 'reggae3', 'dub3', 'calung3', 'kroncong', 'serenade', 'ambon', 'stomp', 'waltz', 'lagoon', 'twin'],
+  electro: ['autobahn', 'computer', 'electro3', 'motor3', 'e8083', 'electro', 'plastik', 'minus'] };
 const famList = () => { const f = $('family').value; return f === 'same' ? null : (f === 'all' ? Object.keys(KS.STYLES) : FAMILIES[f]).filter(id => KS.STYLES[id]); };
 function famSong(step){ // step 0: make sure the song playing belongs to the family; step 1: the next one in it
   const L = famList(); if (!L || !L.length) return; const i = L.indexOf(ksId()), id = i < 0 ? L[0] : L[(i + step) % L.length];
