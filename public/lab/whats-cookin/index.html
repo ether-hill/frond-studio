@@ -1053,6 +1053,9 @@ html.athome .intro .topline,html.athome .intro #home-classic,html.athome .intro 
 /* the home card's logo has the same proportions as the navbar's: dots as tall as the capitals, on the baseline */
 .hbrand .brand{align-items:baseline !important;gap:7px !important;font-size:22px !important;line-height:1}
 .hbrand .brand .logo{width:18px !important;height:16.5px !important;transform:translateY(.4px);flex:none}
+.soundnote{position:fixed;left:50%;top:64px;translate:-50% -10px;z-index:900;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 14px;background:var(--ink);color:var(--bg);font:500 15px "Instrument Sans",sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.25);opacity:0;transition:opacity .3s ease,translate .3s ease;cursor:pointer}
+.soundnote.show{opacity:1;translate:-50% 0}
+.soundnote button{border:0;background:transparent;color:inherit;font:600 18px "Instrument Sans",sans-serif;line-height:1;padding:2px 6px;cursor:pointer}
 /* the variants box */
 #dg-try{display:none}
 .trybox{position:fixed;right:14px;bottom:14px;z-index:400;width:236px;background:var(--card);color:var(--ink);border:1px solid var(--ink);box-shadow:0 10px 30px rgba(0,0,0,.22);font:400 13px "Instrument Sans",sans-serif}
@@ -4240,6 +4243,16 @@ function consolidate(){
 // full screen: the whole player fills the screen; F or the button, Esc to leave
 $('fullbtn').onclick = () => { const d = document, el = d.documentElement; if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d); else (el.requestFullscreen || el.webkitRequestFullscreen).call(el); };
 ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => { const on = !!(document.fullscreenElement || document.webkitFullscreenElement); $('fullbtn').setAttribute('aria-pressed', on); $('fullbtn').title = on ? 'Leave full screen' : 'Full screen'; document.documentElement.classList.toggle('isfull', on); setTimeout(() => { if (D) size(); }, 60); setTimeout(() => { if (D) size(); }, 400); }));
+// a page cannot tell whether the computer's sound is off or turned down, so the first time Play is pressed it simply
+// says so: a small note that goes away after a few seconds or on a click, once per visit
+function soundNote(){
+  let seen = false; try { seen = sessionStorage.getItem('wc-sound') === '1'; } catch (e) {}
+  if (seen || $('soundnote')) return; try { sessionStorage.setItem('wc-sound', '1'); } catch (e) {}
+  document.body.insertAdjacentHTML('beforeend', `<div class="soundnote" id="soundnote" role="status"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8v4h3l4 3V5L6 8z" fill="currentColor"/><path d="M13 7.500a3.500 3.500 0 0 1 0 5M15.500 5a7 7 0 0 1 0 10"/></svg><span>This is music. Turn your sound on.</span><button type="button" aria-label="Close">×</button></div>`);
+  const el = $('soundnote'), off = () => { el.classList.remove('show'); setTimeout(() => el.remove(), 400); };
+  requestAnimationFrame(() => el.classList.add('show')); el.onclick = off; setTimeout(off, 7000);
+}
+document.addEventListener('click', e => { if (e.target.closest('#play, #fs-play, [data-golisten]')) soundNote(); }, true);
 // phones and tablets: this is made for a desktop screen for now. Say so once, and let people carry on if they like
 (function(){
   let seen = false; try { seen = sessionStorage.getItem('wc-small') === '1'; } catch (e) {}
