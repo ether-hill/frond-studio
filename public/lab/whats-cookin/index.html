@@ -1706,9 +1706,10 @@ getJ('core.json').then(core => {
   DARKEDGE = new Set(core.darkedge || []); PICPAGES = new Set(core.picpages || []); DISHES = (core.dishes || []).filter(x => x.file);
   D = { built: core.built, method: core.method, focus: core.focus, companions: core.companions, decades: core.decades, notes: {}, books: {} };
   for (const k of Object.keys(D.focus)) if (!FOCUS_STYLE[k]) FOCUS_STYLE[k] = { color:'#9aa9b8', sub:D.focus[k].label, lead:'mallet', question:'' };
+  { const hk = decodeURIComponent(location.hash.slice(1)); loadSprite(core.focus[hk] ? hk : focus); } // the opening ingredient's sheet of crops, asked for at once
   buildIntro(); buildHome();                                   // the home page is up before the recipes have arrived
   return Promise.all(Object.keys(D.focus).map(k => getJ(`n/${k}.json`).then(o => { D.notes[k] = (o && o.notes) || []; Object.assign(D.books, (o && o.books) || {}); })))
-    .then(() => boot(D, core.dishes || []));
+    .then(() => boot(D, core.dishes || [])).then(() => setTimeout(() => Object.keys(D.focus).forEach(k => loadSprite(k, true)), 2500)); // then every other ingredient's very small sheet, so any of them opens at once
 });
 
 function buildPicker(){
@@ -2159,10 +2160,20 @@ let pagesOn = false;
 const thumbQ = [], THUMB = 72; let thumbBusy = 0;
 // all of an ingredient's page crops come in one image (thumbs/<focus>.jpg), so they appear at once
 const SPRITES = {};
-function loadSprite(k){
-  if (SPRITES[k]) return; const S = SPRITES[k] = { ready: false };
-  fetch(`thumbs/${k}.json`).then(r => r.ok ? r.json() : null).then(ix => { if (!ix){ S.failed = true; return; } const im = new Image(); im.onload = () => { Object.assign(S, ix, { im, ready: true }); }; im.onerror = () => { S.failed = true; }; im.src = `thumbs/${ix.file || k + '.jpg'}`; }).catch(() => { S.failed = true; });
+// Published build: a very small sheet (16 px a crop, about 50 KB) arrives first and is drawn at once, then the sharp
+// one takes its place. Both are asked for together with the list of what is where, not one after the other.
+// lite: only the very small sheet, for ingredients that have not been opened yet.
+function loadSprite(k, lite){
+  let S = SPRITES[k];
+  if (!S){ S = SPRITES[k] = { ready: false };
+    S._set = () => { const im = S._hi || S._lo; if (!S._ix || !im) return; Object.assign(S, S._ix, { im, size: im.naturalWidth / S._ix.cols, ready: true, sharp: im === S._hi, failed: false }); };
+    S._img = (slot, src) => { const im = new Image(); im.onload = () => { S[slot] = im; S._set(); }; im.onerror = () => { if (slot === '_hi' && !S.ready) S.failed = true; }; im.src = src; };
+    fetch(`thumbs/${k}.json`).then(r => r.ok ? r.json() : null).then(ix => { if (!ix){ S.failed = true; return; } S._ix = ix; S._set(); }).catch(() => { S.failed = true; });
+    if (PACKED) S._img('_lo', `thumbs/${k}.s.webp`);
+  }
+  if (!lite && !S._asked){ S._asked = true; S._img('_hi', PACKED ? `thumbs/${k}.webp` : `thumbs/${k}.jpg`); }
 }
+const spriteSharpOf = n => { const S = SPRITES[focus]; return S && S.sharp ? spriteOf(n) : null; }; // for small pictures set once in the page
 function spriteOf(n){
   const S = SPRITES[focus]; if (!S || !S.ready) return null;
   const j = S.index[n.page.img]; if (j == null) return null;
@@ -2244,8 +2255,8 @@ let NEXTWALL = null, HAND = null;
 function nextWall(){
   const k = nextKey(), key = [k, W, H, dpr, document.documentElement.dataset.v, DIET, MEASURE].join('|');
   if (NEXTWALL && NEXTWALL.key === key && NEXTWALL.full) return NEXTWALL;
-  loadSprite(k); const sp = SPRITES[k], ready = sp && (sp.ready || sp.failed);
-  if (NEXTWALL && NEXTWALL.key === key && !ready) return NEXTWALL;
+  loadSprite(k); const sp = SPRITES[k], stage = !sp ? 0 : sp.sharp ? 2 : sp.failed ? 3 : sp.ready ? 1 : 0, ready = stage >= 2;
+  if (NEXTWALL && NEXTWALL.key === key && NEXTWALL.stage === stage) return NEXTWALL;
   const c = (NEXTWALL && NEXTWALL.key === key && NEXTWALL.cv) || document.createElement('canvas'); c.width = W * dpr; c.height = H * dpr;
   const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
   const N = notesFor(k), fc = FOCUS_STYLE[k].color, L = W < 640 ? 6 : 10, R = 8, top = 34, bottom = H - 26, plotW = W - L - R, plotH = bottom - top;
@@ -2255,7 +2266,7 @@ function nextWall(){
   for (const n of N.notes){ const rows = Math.ceil(N.decN[n.dec] / C), px = xF(n.dec) + 1 + (Math.floor(n.k / rows) + .5) * hs, py = bottom - (n.k % rows + .5) * vs, s = spriteOfK(n, k);
     if (s) x.drawImage(s.im, s.x, s.y, s.t, s.t, px - side / 2, py - side / 2, side, side); else { x.fillStyle = hexA(fc, .3); x.fillRect(px - side / 2, py - side / 2, side, side); } }
   x.textAlign = 'left'; x.fillStyle = CC.ink; x.font = '700 22px "Bricolage Grotesque", "Instrument Sans", sans-serif'; const nm = FOCUS_STYLE[k].sub; x.fillText(nm, 4, 20);
-  return NEXTWALL = { key, k, cv: c, full: !!ready, nameW: x.measureText(nm).width };
+  return NEXTWALL = { key, k, cv: c, stage, full: !!ready, nameW: x.measureText(nm).width };
 }
 // with Play all, as a song nears its end the next ingredient's wall of pages comes into view from the right, starting
 // where this timeline stops
@@ -3920,7 +3931,7 @@ function feed(n){
   ol.prepend(li);
   if (feedIn === 'slide'){ li.style.animation = 'none'; feedOff -= li.getBoundingClientRect().height; ol.style.setProperty('--off', feedOff + 'px'); } // comes in above the top; the list then scrolls down to it
   if (n.page){ // its page, zoomed onto the word: from the sheet of small crops already loaded, else the page itself
-    const th = li.querySelector('.fth'), sp = spriteOf(n);
+    const th = li.querySelector('.fth'), sp = spriteSharpOf(n);
     if (sp){ const k = 56 / sp.t; th.style.backgroundImage = `url("${sp.im.src}")`; th.style.backgroundSize = `${sp.im.naturalWidth * k}px ${sp.im.naturalHeight * k}px`; th.style.backgroundPosition = `${-sp.x * k}px ${-sp.y * k}px`; }
     else cropTo(th, smallSrc(n.page), FOCUS_STYLE[focus].color);
   } else { // no page scan for this recipe: the cover of the book it is from, as the Archive shows it
@@ -4002,7 +4013,7 @@ function renderGrid(){
     const [l,tp,r,bt] = bbox(p);
     const tw = th.clientWidth || 260, thh = 130, bw = tw / .55, bh = bw * p.h/p.w;
     const cx = (l+r)/2/p.w * bw, cy = (tp+bt)/2/p.h * bh;
-    const sp = spriteOf(n); if (sp){ const k = tw / sp.t; th.style.backgroundImage = `url("${sp.im.src}")`; th.style.backgroundSize = `${sp.im.naturalWidth * k}px ${sp.im.naturalHeight * k}px`; th.style.backgroundPosition = `${-sp.x * k}px ${-sp.y * k - (tw - thh) / 2}px`; }
+    const sp = spriteSharpOf(n); if (sp){ const k = tw / sp.t; th.style.backgroundImage = `url("${sp.im.src}")`; th.style.backgroundSize = `${sp.im.naturalWidth * k}px ${sp.im.naturalHeight * k}px`; th.style.backgroundPosition = `${-sp.x * k}px ${-sp.y * k - (tw - thh) / 2}px`; }
     queue.push(() => new Promise(done => { const src = pageSrc(smallSrc(p)), im = new Image(); im.onload = () => { if (run === gridRun){ th.style.backgroundImage = `url("${src}")`; th.style.backgroundSize = `${bw}px ${bh}px`; th.style.backgroundPosition = `${Math.min(0, Math.max(tw-bw, tw/2-cx))}px ${Math.min(0, Math.max(thh-bh, thh/2-cy))}px`; } done(); }; im.onerror = done; setTimeout(done, 8000); im.src = src; }));
   }
   const pump = () => { if (run !== gridRun) return; const job = queue.shift(); if (job) job().then(pump); };
@@ -4559,7 +4570,7 @@ function fillTile(el){
 // ordered by colour: never more than two yellow, brown or beige ingredients in a row, so every screenful has a strong colour
 const HOME_ORDER = ['chilli', 'banana', 'celery', 'curry', 'chocolate', 'garlic', 'pineapple', 'jello', 'coconut', 'margarine', 'lime', 'potato', 'saffron', 'nutmeg', 'mayonnaise', 'avocado'];
 const homeOrder = () => [...HOME_ORDER.filter(k => k in D.focus), ...Object.keys(D.focus).filter(k => !HOME_ORDER.includes(k))];
-function homeGo(k){ whenData.then(() => { setFocus(k); closeIntro(true); }); } // waits for the recipes if they are still arriving
+function homeGo(k){ loadSprite(k); whenData.then(() => { setFocus(k); closeIntro(true); }); } // waits for the recipes if they are still arriving
 function homeHead(){
   return `<div class="hh"><div class="hbrand"><span class="brand"><svg class="logo" width="24" height="22" viewBox="0 0 24 22" aria-hidden="true"><g fill="currentColor"><circle cx="4" cy="18" r="2.6"/><circle cx="12" cy="18" r="2.6"/><circle cx="12" cy="11" r="2.6"/><circle cx="20" cy="18" r="2.6"/><circle cx="20" cy="11" r="2.6"/></g><circle cx="20" cy="4" r="2.6" fill="var(--focus)"/></svg>What’s Cookin’</span><span class="hsrc">Cookbooks on the Internet Archive, 1850 to 2009</span><button class="ghost icon homelook" data-look title="Light or dark" aria-label="Switch between light and dark"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10" cy="10" r="7"/><path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor"/></svg></button></div>
     <h1>Listen to <span>160 years</span> of cooking.</h1>
