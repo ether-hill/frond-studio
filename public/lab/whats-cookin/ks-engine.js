@@ -527,7 +527,7 @@ const MORE3 = {
 // the v3s come first in every list, then the earlier soundscapes
 const STYLES = {};
 for (const k of ['hula3', 'kron3', 'stomp3', 'waltz3', 'pacific3', 'reggae3', 'dub3', 'calung3', 'electro3', 'motor3', 'e8083']) STYLES[k] = STYLES0[k] || MORE3[k];
-for (const k in STYLES0) if (!(k in STYLES) && k !== 'steel') STYLES[k] = STYLES0[k]; // Pedal steel waltz is no longer offered (Island waltz v3 still borrows its band)
+for (const k in STYLES0) if (!(k in STYLES) && k !== 'steel' && k !== 'e808') STYLES[k] = STYLES0[k]; // 808 low and slow is not offered either (808 v3 still borrows its band); // Pedal steel waltz is no longer offered (Island waltz v3 still borrows its band)
 const insOf = st => [st.lead, ...st.comps].map(v => v.v.ins).filter(Boolean);
 const load = st => sf2Ready.then(() => Promise.all([...insOf(st).map(loadIns), st.marker === WAVE ? loadWaves() : null]));
 const loaded = st => insOf(st).every(k => SF[k] && SF[k].done);

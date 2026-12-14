@@ -1050,6 +1050,9 @@ html.athome .intro{transform:none !important}
 .smallnote p{margin:0 0 16px;font-size:16px;line-height:1.45;color:var(--soft)}
 .smallnote button{font:600 16px "Instrument Sans",sans-serif;height:44px;padding:0 18px;background:var(--ink);color:var(--bg);border:1px solid var(--ink);cursor:pointer}
 html.athome .intro .topline,html.athome .intro #home-classic,html.athome .intro .introfoot{display:none !important}
+/* the home card's logo has the same proportions as the navbar's: dots as tall as the capitals, on the baseline */
+.hbrand .brand{align-items:baseline !important;gap:7px !important;font-size:22px !important;line-height:1}
+.hbrand .brand .logo{width:18px !important;height:16.5px !important;transform:translateY(.4px);flex:none}
 /* the variants box */
 #dg-try{display:none}
 .trybox{position:fixed;right:14px;bottom:14px;z-index:400;width:236px;background:var(--card);color:var(--ink);border:1px solid var(--ink);box-shadow:0 10px 30px rgba(0,0,0,.22);font:400 13px "Instrument Sans",sans-serif}
@@ -1475,7 +1478,7 @@ html[data-v="dark"] .tabs button[aria-selected="true"]{color:var(--ink)}
   <div class="sheetbox" id="sheetbox"></div>
 </div>
 
-<script src="ks-engine.js?v=22"></script>
+<script src="ks-engine.js?v=23"></script>
 <script>
 // =====================================================================================
 // setup
@@ -2541,6 +2544,12 @@ function frame(now){
       // a recipe with a name comes before a passage without one
       let both = null, page = null, plain = null;
       for (let i = cursor - 1; i >= 0 && notes[i].yr >= y - pageBack(); i--){ const n = notes[i]; if (n.page && n !== shownPage && pageReady(n)){ if (dishOnPage(n) && n.title){ both = n; break; } if (n.title) page ||= n; else plain ||= n; } }
+      // never stuck on one page: if nothing in that stretch is ready, take the nearest page that is, further back or just
+      // ahead, as long as it has not been shown in this run
+      if (!both && !page && !plain){
+        for (let i = cursor - 1; i >= 0 && notes[i].yr >= y - 30 && !plain; i--){ const n = notes[i]; if (n.page && !seenPages.has(n) && pageReady(n)) plain = n; }
+        for (let i = cursor; i < notes.length && notes[i].yr <= y + 6 && !plain; i++){ const n = notes[i]; if (n.page && !seenPages.has(n) && pageReady(n)) plain = n; }
+      }
       const dish = both ? null : DISHES.find(x => x.k === focus && !shownDish.has(x) && x.year >= Math.floor(y) - 1 && x.year <= y && dishReady(x));
       if (both){ showPage(both); pageAt = now; }
       else if (page){ showPage(page); pageAt = now; }
@@ -2796,7 +2805,7 @@ const currentBar = () => gridAnchor == null ? 0 : Math.max(0, Math.floor((actx.c
 // It is locked to the same clock as the backing, so it always lands in time.
 let pulseNext = null, pulseQ = [], lastPulseYr = null;
 const pulseEvery = pr => pr <= 0 ? 0 : pr < .06 ? 32 : pr < .15 ? 16 : pr < .3 ? 8 : pr < .55 ? 4 : 2; // in sixteenths
-function resetPulse(){ if (actx) ksStop(); KSM.leadAts.length = 0; pulseNext = null; pulseQ = []; lastPulseYr = D ? yearAudio() : null; acursor = null; leadCol = null; heardQ.length = 0; }
+function resetPulse(){ seenPages.clear(); if (actx) ksStop(); KSM.leadAts.length = 0; pulseNext = null; pulseQ = []; lastPulseYr = D ? yearAudio() : null; acursor = null; leadCol = null; heardQ.length = 0; }
 function leadTick(){
   if (!actx) return;
   if (gridAnchor == null) gridAnchor = actx.currentTime + .05;
@@ -3766,7 +3775,7 @@ function marks(parent, p){
 }
 // pages load ahead of the playhead; the panel only shows one that is ready, so the page,
 // its name and the playhead always agree
-let pendingPage = null, pageAt = 0; const preloaded = new Map(), HIRES = new Map();
+let pendingPage = null, pageAt = 0; const preloaded = new Map(), HIRES = new Map(), seenPages = new Set();
 // food pictures cropped from the same page or the page facing it (dishes.json)
 // a picture printed on the very page that has the marked word
 const dishOnPage = n => n.page && DISHES.find(d => d.id === n.id && d.kind === 'recipe' && d.n === n.page.n && d.box);
@@ -3809,8 +3818,11 @@ function pageDue(now){
 // first, then one saved on this computer, then any), at most 10 downloading at once. Pages are shown about once
 // a year, so this keeps each one ready well before the line reaches it, even at the fastest length.
 function preloadPages(y){
-  let busy = 0; for (const im of preloaded.values()) if (!im.complete) busy++;
+  // a page that has not arrived after 8 seconds is given up on, so a stalled request can never hold up the rest
+  const nowT = performance.now(), waiting = im => !im.complete && nowT - im._t0 < 8000;
+  let busy = 0; for (const im of preloaded.values()) if (waiting(im)) busy++;
   if (busy >= 10) return;
+  let hiBusy = 0; for (const im of HIRES.values()) if (waiting(im)) hiBusy++;
   const yearPick = {};
   for (let i = cursor; i < notes.length && notes[i].yr < y + 15; i++){
     const n = notes[i]; if (!n.page) continue; const yr = Math.floor(n.yr), cur = yearPick[yr];
@@ -3819,12 +3831,13 @@ function preloadPages(y){
   }
   for (const n of Object.values(yearPick)){
     if (preloaded.has(n)) continue; if (busy++ >= 10) break;
-    const im = new Image(); im.src = pageSrc(n.page); preloaded.set(n, im); if (n.page.s && !HIRES.has(n)){ const hi = new Image(); hi.src = n.page.img; HIRES.set(n, hi); } // and its sharper scan, ahead of time const d = dishFor(n); if (d){ const di = new Image(); di.src = dishSrc(d); }
+    const im = new Image(); im._t0 = nowT; im.src = pageSrc(n.page); preloaded.set(n, im);
+    if (n.page.s && !HIRES.has(n) && hiBusy++ < 6){ const hi = new Image(); hi._t0 = nowT; hi.src = n.page.img; HIRES.set(n, hi); } // its sharper scan, ahead of time, a few at once
   }
 }
 const pageReady = n => { const im = preloaded.get(n); return im && im.complete && im.naturalWidth > 0; };
 function showPage(n){
-  if (shownPage === n) return;
+  if (shownPage === n) return; seenPages.add(n);
   if (playing && $('feathint')) $('feathint').hidden = true;
   shownPage = n;
   $('empty').style.display='none';
@@ -4247,8 +4260,9 @@ document.addEventListener('click', e => { const i = e.target.closest && e.target
 // Play all: when one ingredient's song ends the next begins, in the order of the home page, round and round
 let autoNext = true, nextTimer = 0;
 // the soundscapes in families: with Play all, each new ingredient gets the next song of the family you chose
-const FAMILIES = { islands: ['hula3', 'kron3', 'stomp3', 'waltz3', 'pacific3', 'reggae3', 'dub3', 'calung3', 'hawaii', 'kroncong', 'serenade', 'pacific', 'ambon', 'stomp', 'waltz', 'lagoon', 'twin', 'calung'],
-  electro: ['electro3', 'motor3', 'e8083', 'computer', 'autobahn', 'e808', 'electro', 'plastik', 'minus', 'cosmic'], };
+const FAMILIES = { // the order is the order they play in with Play all
+  islands: ['hawaii', 'calung', 'cosmic', 'pacific', 'pacific3', 'stomp3', 'hula3', 'kron3', 'waltz3', 'reggae3', 'dub3', 'calung3', 'kroncong', 'serenade', 'ambon', 'stomp', 'waltz', 'lagoon', 'twin'],
+  electro: ['autobahn', 'computer', 'electro3', 'motor3', 'e8083', 'electro', 'plastik', 'minus'] };
 const famList = () => { const f = $('family').value; return f === 'same' ? null : (f === 'all' ? Object.keys(KS.STYLES) : FAMILIES[f]).filter(id => KS.STYLES[id]); };
 function famSong(step){ // step 0: make sure the song playing belongs to the family; step 1: the next one in it
   const L = famList(); if (!L || !L.length) return; const i = L.indexOf(ksId()), id = i < 0 ? L[0] : L[(i + step) % L.length];
