@@ -1044,10 +1044,12 @@ html.isfull .fsbar .fsrow select{-webkit-appearance:none;appearance:none;padding
    to flash for a moment: the home page is transparent until its look is set and slides 12px as it settles) */
 html.athome .wrap,html.athome #trybox{visibility:hidden}
 html.athome .intro{transform:none !important}
-.smallnote{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.6)}
+.smallnote{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;background:var(--bg)}
 .smallnote > div{max-width:420px;background:var(--card);color:var(--ink);padding:22px 22px 20px;border:1px solid var(--ink)}
+html.blocked body > *:not(.smallnote){display:none !important}
+html.blocked,html.blocked body{overflow:hidden;min-width:0 !important;width:auto !important}
 .smallnote h2{margin:0 0 8px;font:800 24px var(--display);letter-spacing:-.02em}
-.smallnote p{margin:0 0 16px;font-size:16px;line-height:1.45;color:var(--soft)}
+.smallnote p{margin:0;font-size:16px;line-height:1.45;color:var(--soft)}
 .smallnote button{font:600 16px "Instrument Sans",sans-serif;height:44px;padding:0 18px;background:var(--ink);color:var(--bg);border:1px solid var(--ink);cursor:pointer}
 html.athome .intro .topline,html.athome .intro #home-classic,html.athome .intro .introfoot{display:none !important}
 /* the home card's logo has the same proportions as the navbar's: dots as tall as the capitals, on the baseline */
@@ -4258,15 +4260,13 @@ function consolidate(){
 // full screen: the whole player fills the screen; F or the button, Esc to leave
 $('fullbtn').onclick = () => { const d = document, el = d.documentElement; if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d); else (el.requestFullscreen || el.webkitRequestFullscreen).call(el); };
 ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => { const on = !!(document.fullscreenElement || document.webkitFullscreenElement); $('fullbtn').setAttribute('aria-pressed', on); $('fullbtn').title = on ? 'Leave full screen' : 'Full screen'; document.documentElement.classList.toggle('isfull', on); setTimeout(() => { if (D) size(); }, 60); setTimeout(() => { if (D) size(); }, 400); }));
-// phones and tablets: this is made for a desktop screen for now. Say so once, and let people carry on if they like
+// phones and tablets: it does not work there yet, so the page is covered and says so
 (function(){
-  let seen = false; try { seen = sessionStorage.getItem('wc-small') === '1'; } catch (e) {}
-  const small = Math.min(innerWidth, innerHeight) < 700 || innerWidth < 1000 || (matchMedia('(pointer: coarse)').matches && innerWidth < 1200);
-  if (!small || seen) return;
-  document.body.insertAdjacentHTML('beforeend', `<div class="smallnote" id="smallnote" role="dialog" aria-label="Made for desktop"><div><h2>Best on a desktop</h2>
-    <p>What’s Cookin’ is made for a desktop or laptop screen for now. You can carry on here, but it will be cramped and some things will not work well.</p>
-    <button type="button" id="smallgo">Carry on anyway</button></div></div>`);
-  $('smallgo').onclick = () => { $('smallnote').remove(); try { sessionStorage.setItem('wc-small', '1'); } catch (e) {} };
+  const touch = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches, tiny = Math.min(screen.width, screen.height) < 600;
+  if (!touch && !tiny) return;
+  document.body.insertAdjacentHTML('beforeend', `<div class="smallnote" id="smallnote" role="dialog" aria-label="Open on a computer"><div><h2>What’s Cookin’</h2>
+    <p>This does not work on phones or tablets yet. Please open it on a computer.</p></div></div>`);
+  document.documentElement.classList.add('blocked'); // everything else is taken out, so the page is as wide as the screen and the words are readable
 })();
 // the little i beside a menu: hover (or tap) to read what that menu leaves out
 document.body.insertAdjacentHTML('beforeend', '<div class="tipbox" id="tipbox" role="tooltip" hidden></div>');
