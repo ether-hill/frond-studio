@@ -19,7 +19,7 @@ export const WATERS = [
 ] as const;
 export type WaterId = (typeof WATERS)[number]["id"];
 
-const SRC = "/heads-in-harmony/street-engraving.webp";
+const SRC = "/heads-in-harmony/street-night.webp";
 const IMG_W = 2688;
 const IMG_H = 1215;
 // The clear strip under the canal edge in the drawing (as a share of its height).

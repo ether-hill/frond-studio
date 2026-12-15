@@ -11,10 +11,10 @@ const here = dirname(fileURLToPath(import.meta.url));
 const comp = join(here, "../../components/projects/heads-in-harmony");
 const CDN = "https://cdn.prod.website-files.com/6999d8d6bb16f5d2d237528d/";
 const IMG = {
-  street: CDN + "6b1bc576b5e661f7d3283042_holiday-street-engraving.webp",
+  street: CDN + "6b211da9a46755ab6c5fa445_holiday-street-night.webp",
   paper: CDN + "6b1b879d0b8d7e67e2f1d3be_holiday-paper.webp",
-  sun: CDN + "6b1b879dfdab220862a2de34_holiday-efm-sun.png",
-  wordmark: CDN + "6b1b879dcca12c22b087ae1f_holiday-efm-wordmark.png",
+  sun: CDN + "6b211da9a46755ab6c5fa468_holiday-efm-sun.webp",
+  wordmark: CDN + "6b211da9a46755ab6c5fa498_holiday-efm-wordmark.webp",
   tree: CDN + "6b1b879dcca12c22b087ae35_holiday-tree-mattioli-oak.webp",
 };
 
@@ -23,7 +23,7 @@ let css = readFileSync(join(comp, "HolidayCard.module.css"), "utf8");
 css = css.replace(/\/\*[\s\S]*?\*\//g, "");
 const urls = [];
 css = css.replace(/url\("([^"]+)"\)/g, (_, u) => {
-  const map = { "/heads-in-harmony/street-engraving.webp": IMG.street, "/heads-in-harmony/paper.webp": IMG.paper, "/heads-in-harmony/efm-sun.png": IMG.sun, "/heads-in-harmony/efm-wordmark.png": IMG.wordmark };
+  const map = { "/heads-in-harmony/street-night.webp": IMG.street, "/heads-in-harmony/paper.webp": IMG.paper, "/heads-in-harmony/efm-sun.webp": IMG.sun, "/heads-in-harmony/efm-wordmark.webp": IMG.wordmark };
   if (!map[u]) throw new Error("unknown url " + u);
   urls.push(map[u]);
   return `url(@@${urls.length - 1}@@)`;
@@ -66,12 +66,19 @@ const spots = [...kermes.matchAll(/\[(0\.\d+), (0\.\d+)\]/g)].map((m) => [+m[1],
 let js = readFileSync(join(here, "card.js"), "utf8");
 js = js.replace("var IMG = __IMG__", "var IMG = " + JSON.stringify(IMG)).replace("var SPOTS = __SPOTS__", "var SPOTS = " + JSON.stringify(spots));
 // The styles and the font come in with the script, so the page needs one code block.
-js = js.replace("var root = document.getElementById(\"hc-card\");", "var root = document.getElementById(\"hc-card\");\n  if (root && !document.getElementById(\"hc-style\")) { var st = document.createElement(\"style\"); st.id = \"hc-style\"; st.textContent = " + JSON.stringify(cssMin) + "; document.head.append(st); var fl = document.createElement(\"link\"); fl.rel = \"stylesheet\"; fl.href = " + JSON.stringify(FONT) + "; document.head.append(fl); }");
 const jsMin = transformSync(js, { loader: "js", minify: true, target: "es2018" }).code;
 
 // (fonts and styles are added by the script)
 const unused = `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">`;
-const head = `<link rel="preload" as="image" href="${IMG.street}">`;
+// The head carries the styles and the font, so the card's space and colour are
+// there from the first paint, and preloads the images the opening waits for.
+const head =
+  `<style>body{background:#13233b}#hc-card{display:block;min-height:100vh;min-height:100svh;background:#13233b}</style>` +
+  `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>` +
+  `<link rel="stylesheet" href="${FONT}">` +
+  `<link rel="preload" as="image" href="${IMG.street}" fetchpriority="high">` +
+  `<link rel="preload" as="image" href="${IMG.paper}"><link rel="preload" as="image" href="${IMG.sun}"><link rel="preload" as="image" href="${IMG.wordmark}">` +
+  `<style id="hc-style">${cssMin}</style>`;
 const footer = `<script>${jsMin}</script>`;
 mkdirSync(join(here, "dist"), { recursive: true });
 writeFileSync(join(here, "dist/head.html"), head);

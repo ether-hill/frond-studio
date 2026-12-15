@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Cormorant_Garamond } from "next/font/google";
 import AirCanvas from "./AirCanvas";
 import WishTree from "./WishTree";
@@ -63,6 +63,33 @@ export default function HolidayCard() {
   // Letter look (local preview panel): see-through, frost, size, position.
   const { tune, setTune, style, attrs } = useTune();
 
+  // Loading: the street fades in once it has arrived; the letter waits until
+  // the street, paper, letterhead and font are in (at most 3 s), so it never
+  // opens blank or jumps. See the loading rules at the top of the CSS.
+  const wrapRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const load = (src: string) =>
+      new Promise<void>((done) => {
+        const i = new Image();
+        i.onload = i.onerror = () => done();
+        i.src = src;
+      });
+    const street = load("/heads-in-harmony/street-night.webp").then(() => el.setAttribute("data-street", ""));
+    const rest = [load("/heads-in-harmony/paper.webp"), load("/heads-in-harmony/efm-sun.webp"), load("/heads-in-harmony/efm-wordmark.webp"), document.fonts.ready];
+    const go = () => el.setAttribute("data-loaded", "");
+    const t = setTimeout(() => {
+      el.setAttribute("data-street", "");
+      go();
+    }, 3000);
+    Promise.all([street, ...rest]).then(() => {
+      clearTimeout(t);
+      go();
+    });
+    return () => clearTimeout(t);
+  }, []);
+
   // The whole page is night blue.
   useEffect(() => {
     const root = document.documentElement;
@@ -84,7 +111,7 @@ export default function HolidayCard() {
   ));
 
   return (
-    <div className={`${s.wrap} ${serif.variable}`} data-open={openId} style={{ ...style, "--hc-nav": "96px" } as React.CSSProperties} {...attrs}>
+    <div ref={wrapRef} className={`${s.wrap} ${serif.variable}`} data-open={openId} style={{ ...style, "--hc-nav": "96px" } as React.CSSProperties} {...attrs}>
       {/* Preview only: the Embassy's own menu, as on Webflow. */}
       <EmbassyNav />
       <section className={s.stage} aria-label="Happy Holidays from the Embassy of the Free Mind">

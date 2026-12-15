@@ -40,6 +40,18 @@
   isolation: isolate;
 }
 
+/* Loading: the street fades in when it has arrived, and the letter waits
+   (every animation held) until the street, the paper, the letterhead and the
+   font are in, so it never opens blank. HolidayCard.tsx / card.js set these. */
+.wrap[data-street] .stage::before {
+  opacity: 1;
+}
+.wrap:not([data-loaded]) *,
+.wrap:not([data-loaded]) *::before,
+.wrap:not([data-loaded]) *::after {
+  animation-play-state: paused !important;
+}
+
 /* The illustrated street, along the bottom of the window. */
 .stage::before {
   content: "";
@@ -48,8 +60,11 @@
   z-index: -2;
   pointer-events: none;
   /* Shifted down by the clear strip under the canal edge, so the street meets its reflection. */
-  background: url("/heads-in-harmony/street-engraving.webp") center calc(100% + 1.7vw) / 100% auto no-repeat;
-  opacity: 0.62;
+  /* The drawing is baked onto the night blue at 62% (a small opaque file that
+     loads fast); it fades in once it has arrived (data-street, set by script). */
+  background: url("/heads-in-harmony/street-night.webp") center calc(100% + 1.7vw) / 100% auto no-repeat;
+  opacity: 0;
+  transition: opacity 0.9s ease;
 }
 /* A soft darkening behind the letter, so the paper sits in its own light. */
 .stage::after {
@@ -401,15 +416,15 @@
   width: 12cqi;
   aspect-ratio: 401 / 400;
   background: #bf8f4f;
-  -webkit-mask: url("/heads-in-harmony/efm-sun.png") center / contain no-repeat;
-  mask: url("/heads-in-harmony/efm-sun.png") center / contain no-repeat;
+  -webkit-mask: url("/heads-in-harmony/efm-sun.webp") center / contain no-repeat;
+  mask: url("/heads-in-harmony/efm-sun.webp") center / contain no-repeat;
 }
 .wordmark {
   width: 30cqi;
   aspect-ratio: 800 / 352;
   background: #1d2740;
-  -webkit-mask: url("/heads-in-harmony/efm-wordmark.png") center / contain no-repeat;
-  mask: url("/heads-in-harmony/efm-wordmark.png") center / contain no-repeat;
+  -webkit-mask: url("/heads-in-harmony/efm-wordmark.webp") center / contain no-repeat;
+  mask: url("/heads-in-harmony/efm-wordmark.webp") center / contain no-repeat;
 }
 .address {
   font-size: 0.78em;
@@ -429,7 +444,8 @@
   width: 100%;
   z-index: -1;
   pointer-events: none;
-  opacity: 0.2;
+  /* 0.2 of the ink: the drawing itself already carries 62%. */
+  opacity: 0.32;
   -webkit-mask: linear-gradient(180deg, #000 0, rgba(0, 0, 0, 0.5) 120px, transparent 380px);
   mask: linear-gradient(180deg, #000 0, rgba(0, 0, 0, 0.5) 120px, transparent 380px);
 }

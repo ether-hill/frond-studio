@@ -149,7 +149,7 @@ export default function WishTree() {
       <div className={s.treeCol}>
       <div ref={treeRef} className={s.tree} style={{ aspectRatio: `${tree.w} / ${tree.h}`, "--tree-ar": tree.w / tree.h } as CSSProperties}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={tree.src} alt="" className={s.treeImg} draggable={false} />
+        <img src={tree.src} alt="" className={s.treeImg} draggable={false} loading="lazy" decoding="async" />
         <ul className={s.lights} aria-label="Messages on the tree">
           {lights.map((l, i) => {
             const isOpen = open === l.key;

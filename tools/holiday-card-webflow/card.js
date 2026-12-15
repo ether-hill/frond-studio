@@ -71,7 +71,7 @@
     '<p class="hc-wishIntro">Feel free to leave a holiday message, and we’ll hang it on the tree!</p>' +
     '<div class="hc-formSlot"></div></div>' +
     '<div class="hc-treeCol"><div class="hc-tree" style="aspect-ratio:' + TREE_W + " / " + TREE_H + ";--tree-ar:" + TREE_W / TREE_H + '">' +
-    '<img src="' + IMG.tree + '" alt="" class="hc-treeImg" draggable="false">' +
+    '<img alt="" class="hc-treeImg" draggable="false" decoding="async">' +
     '<ul class="hc-lights" aria-label="Messages on the tree"></ul></div>' +
     '' +
     "</div></section>" +
@@ -79,6 +79,30 @@
     "</div>";
 
   var wrap = root.querySelector(".hc-wrap");
+
+  // ---- loading: the street fades in once it has arrived; the letter waits
+  // (every animation held) until the street, paper, letterhead and font are
+  // in, at most 3 s, so it never opens blank. ----
+  (function () {
+    function load(src) {
+      return new Promise(function (done) {
+        var i = new Image();
+        i.onload = i.onerror = function () { done(); };
+        i.src = src;
+      });
+    }
+    function go() {
+      wrap.setAttribute("data-street", "");
+      wrap.setAttribute("data-loaded", "");
+      // The tree is further down: fetch it only once the opening has what it needs.
+      var tree = wrap.querySelector(".hc-treeImg");
+      if (!tree.src) tree.src = IMG.tree;
+    }
+    var t = setTimeout(go, 3000);
+    var street = load(IMG.street).then(function () { wrap.setAttribute("data-street", ""); });
+    var fonts = document.fonts && document.fonts.load ? document.fonts.load('500 20px "Cormorant Garamond"').catch(function () {}) : Promise.resolve();
+    Promise.all([street, load(IMG.paper), load(IMG.sun), load(IMG.wordmark), fonts]).then(function () { clearTimeout(t); go(); });
+  })();
 
   // ---- the wishes form ----
   var slot = root.querySelector(".hc-formSlot");
