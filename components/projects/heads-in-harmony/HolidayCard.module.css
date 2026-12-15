@@ -1060,6 +1060,16 @@
   }
 }
 
+/* ---- tablet: a slightly larger page and type ---- */
+@media (min-width: 701px) and (max-width: 1199px) {
+  .letter {
+    width: min(calc(100vw - 48px), max(460px, calc((100svh - 230px) / 1.4142)), 660px);
+  }
+  .text {
+    font-size: max(16px, 3.75cqi);
+  }
+}
+
 /* ---- phone ---- */
 @media (max-width: 700px) {
   .stage {
@@ -1073,11 +1083,12 @@
   }
   /* A more compact letter on phones, so the street below already shows. */
   .letter {
+    width: calc(100vw - 24px);
     aspect-ratio: auto;
   }
   .text {
     padding: 6cqi 7cqi 7cqi;
-    font-size: 14.5px;
+    font-size: 15.5px;
     line-height: 1.42;
   }
   .head {
@@ -1234,7 +1245,7 @@
     aspect-ratio: auto;
   }
   .wrap[data-tune] .text {
-    font-size: calc(14.5px * var(--ts));
+    font-size: calc(15.5px * var(--ts));
   }
 }
 
