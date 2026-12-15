@@ -93,7 +93,7 @@ export default function WishTree() {
         <h2 id="hc-wish-title" className={s.wishTitle}>
           Leave a holiday message
         </h2>
-        <p className={s.wishIntro}>The Embassy reads every message and hangs a selection on the tree.</p>
+        <p className={s.wishIntro}>Feel free to leave a holiday message, and we&rsquo;ll hang it on the tree!</p>
         {status.state === "sent" ? (
           <div className={s.wishDone} role="status">
             <p>Thank you. Your message is on its way to the Embassy.</p>

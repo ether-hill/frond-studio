@@ -68,7 +68,7 @@
     '<section class="hc-wishes" aria-labelledby="hc-wish-title">' +
     '<canvas class="hc-reflection" aria-hidden="true"></canvas>' +
     '<div class="hc-wishForm"><h2 id="hc-wish-title" class="hc-wishTitle">Leave a holiday message</h2>' +
-    '<p class="hc-wishIntro">The Embassy reads every message and hangs a selection on the tree.</p>' +
+    '<p class="hc-wishIntro">Feel free to leave a holiday message, and we’ll hang it on the tree!</p>' +
     '<div class="hc-formSlot"></div></div>' +
     '<div class="hc-treeCol"><div class="hc-tree" style="aspect-ratio:' + TREE_W + " / " + TREE_H + ";--tree-ar:" + TREE_W / TREE_H + '">' +
     '<img src="' + IMG.tree + '" alt="" class="hc-treeImg" draggable="false">' +
