@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import { projectShareCard } from "@/lib/projects";
 
 // Share cards for Heads in Harmony: the plain page, and personal links
-// (/projects/heads-in-harmony/dear-maria-marques) that greet the reader by name.
+// (/projects/heads-in-harmony/dear-maria-marques), which now show the same card.
 
-const TITLE = "Heads in Harmony · Happy Holidays from the Embassy of the Free Mind";
+const TITLE = "Happy Holidays from the Embassy of the Free Mind";
 const DESCRIPTION =
-  "This season let’s unite in multi-part harmony and give thanks for the wisdom of ancient books. Wake the six stone heads of Keizersgracht 123 and create a holiday choir in your browser.";
+  "As the year comes to a close, we want to thank you for being part of our incredible community. We wish you and your loved ones a peaceful holiday season.";
 // On a preview deployment (e.g. the staging alias) point share images at that
 // deployment, so link previews work before the page is on frond-studio.com.
 const PREVIEW_ORIGIN =
@@ -33,16 +33,12 @@ function share(title: string, description: string): Metadata {
 
 export const pageMetadata: Metadata = share(TITLE, DESCRIPTION);
 
-export function personalMetadata(name: string, slug: string): Metadata {
-  const m = share(
-    `Dear ${name}, happy holidays from the Embassy of the Free Mind`,
-    `${name}, this season let’s unite in multi-part harmony and give thanks for the wisdom of ancient books. Press play and the six stone heads of Keizersgracht 123 sing for you.`,
-  );
+export function personalMetadata(slug: string): Metadata {
   const url = `${PREVIEW_ORIGIN}/projects/heads-in-harmony/${slug}`;
   return {
-    ...m,
+    ...pageMetadata,
     alternates: { canonical: "/projects/heads-in-harmony" },
-    openGraph: { ...m.openGraph, url },
+    openGraph: { ...pageMetadata.openGraph, url },
     robots: { index: false },
   };
 }
