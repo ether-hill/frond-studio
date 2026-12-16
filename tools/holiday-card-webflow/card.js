@@ -64,7 +64,7 @@
   }
 
   root.innerHTML =
-    '<div class="hc-wrap" data-open="' + open + '"' + (HOME ? ' data-mode="home"' : "") + ">" +
+    '<div class="hc-wrap" data-open="' + open + '"' + (HOME ? ' data-mode="home"' + (root.dataset.reflect === "bottom" ? ' data-reflect="bottom"' : "") : "") + ">" +
     (HOME
       ? '<div class="hc-stage" aria-hidden="true"></div>'
       : '<section class="hc-stage" aria-label="Happy Holidays from the Embassy of the Free Mind">' +

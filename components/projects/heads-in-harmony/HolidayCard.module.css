@@ -876,6 +876,15 @@
 .wrap[data-mode="home"] .stage {
   display: none;
 }
+/* data-reflect="bottom" (desktop): the street's reflection turned the
+   other way up and anchored to the bottom, so the house rises from below. */
+@media (min-width: 861px) {
+  .wrap[data-reflect="bottom"] .reflection {
+    top: auto !important;
+    bottom: 0;
+    transform: scaleY(-1);
+  }
+}
 .ctas {
   display: flex;
   flex-wrap: wrap;
