@@ -918,6 +918,11 @@
   .wrap[data-mode="home"] .wishes .homeCta {
     display: none;
   }
+  /* The site's buttons never wrap; this one is long, so on a phone it may. */
+  .wrap[data-mode="home"] .ctas a {
+    max-width: 100%;
+    white-space: normal;
+  }
   .wrap[data-mode="home"] .homeCtaTop {
     display: block;
     padding: 48px 16px 32px;
