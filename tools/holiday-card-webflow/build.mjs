@@ -3,6 +3,7 @@
 // plus dist/test.html, a local stand-in for the Webflow page.
 // Run: node tools/holiday-card-webflow/build.mjs
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { transformSync } from "esbuild";
@@ -80,10 +81,24 @@ const head =
   `<link rel="preload" as="image" href="${IMG.paper}"><link rel="preload" as="image" href="${IMG.sun}"><link rel="preload" as="image" href="${IMG.wordmark}">` +
   `<style id="hc-style">${cssMin}</style>`;
 const footer = `<script>${jsMin}</script>`;
+// The homepage teaser: the same script and styles, without what only suits
+// the card's own page (a night-blue page, hidden Collection Lists, preloads).
+const homeCss = cssMin
+  .replace("body{background:#13233b}", "")
+  .replace(".hc-holder,#hc-card~.w-dyn-list{display:none!important}", ".hc-holder{display:none!important}");
+if (homeCss.includes("body{") || homeCss.includes("w-dyn-list")) throw new Error("home css still has page-only rules");
+const homeHead =
+  `<style>#hc-card{display:block;background:#13233b}</style>` +
+  `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>` +
+  `<link rel="stylesheet" href="${FONT}">` +
+  `<style id="hc-style">${homeCss}</style>`;
 mkdirSync(join(here, "dist"), { recursive: true });
 writeFileSync(join(here, "dist/head.html"), head);
 writeFileSync(join(here, "dist/footer.html"), footer);
-writeFileSync(join(here, "dist/card.css"), cssMin);
+writeFileSync(join(here, "dist/home-head.html"), homeHead);
+// card.css is shared by the card page and the homepage, so it carries no
+// page-wide rules; those go inline in the card page's head below.
+writeFileSync(join(here, "dist/card.css"), homeCss);
 writeFileSync(join(here, "dist/card.min.js"), jsMin);
 
 // A local stand-in for the Webflow page: the root, a few published wishes.
@@ -96,3 +111,24 @@ writeFileSync(
 ${footer}</body></html>`,
 );
 console.log("head", head.length, "footer", footer.length, "spots", spots.length);
+
+// ---- the Webflow snippets: styles and script served from this repo through
+// jsDelivr, pinned to a commit (HC_SHA) and checked by their hash, so each page
+// carries a few lines instead of 30 KB of pasted code. Commit and push dist
+// first, then: HC_SHA=<that commit> node tools/holiday-card-webflow/build.mjs
+if (process.env.HC_SHA) {
+  const base = `https://cdn.jsdelivr.net/gh/ether-hill/frond-studio@${process.env.HC_SHA}/tools/holiday-card-webflow/dist/`;
+  const sri = (f) => "sha384-" + createHash("sha384").update(readFileSync(join(here, "dist", f))).digest("base64");
+  const css = `<link rel="stylesheet" href="${base}card.css" integrity="${sri("card.css")}" crossorigin="anonymous">`;
+  const fonts = `<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="${FONT}">`;
+  writeFileSync(
+    join(here, "dist/webflow-card-head.html"),
+    `<style>body{background:#13233b}#hc-card{display:block;min-height:100vh;min-height:100svh;background:#13233b}#hc-card~.w-dyn-list{display:none!important}</style>` +
+      fonts +
+      `<link rel="preload" as="image" href="${IMG.street}" fetchpriority="high"><link rel="preload" as="image" href="${IMG.paper}"><link rel="preload" as="image" href="${IMG.sun}"><link rel="preload" as="image" href="${IMG.wordmark}">` +
+      css,
+  );
+  writeFileSync(join(here, "dist/webflow-home-head.html"), `<style>#hc-card{display:block;background:#13233b}</style>` + fonts + css);
+  writeFileSync(join(here, "dist/webflow-footer.html"), `<script src="${base}card.min.js" integrity="${sri("card.min.js")}" crossorigin="anonymous"></script>`);
+  console.log("webflow snippets for", process.env.HC_SHA);
+}

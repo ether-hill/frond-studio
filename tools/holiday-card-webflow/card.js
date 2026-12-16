@@ -92,10 +92,22 @@
 
   var wrap = root.querySelector(".hc-wrap");
 
+  // On the homepage the card sits further down: its images and messages are
+  // fetched only when it comes near the screen.
+  function whenNear(fn) {
+    if (!HOME || !window.IntersectionObserver) return fn();
+    var io = new IntersectionObserver(function (e) {
+      if (!e[0].isIntersecting) return;
+      io.disconnect();
+      fn();
+    }, { rootMargin: "800px 0px" });
+    io.observe(root);
+  }
+
   // ---- loading: the street fades in once it has arrived; the letter waits
   // (every animation held) until the street, paper, letterhead and font are
   // in, at most 3 s, so it never opens blank. ----
-  (function () {
+  whenNear(function () {
     function load(src) {
       return new Promise(function (done) {
         var i = new Image();
@@ -114,7 +126,7 @@
     var street = load(IMG.street).then(function () { wrap.setAttribute("data-street", ""); });
     var fonts = document.fonts && document.fonts.load ? document.fonts.load('500 20px "Cormorant Garamond"').catch(function () {}) : Promise.resolve();
     Promise.all(HOME ? [street, fonts] : [street, load(IMG.paper), load(IMG.sun), load(IMG.wordmark), fonts]).then(function () { clearTimeout(t); go(); });
-  })();
+  });
 
   // ---- the wishes form ----
   var slot = root.querySelector(".hc-formSlot");
@@ -200,7 +212,8 @@
   }
 
   // ---- the tree: published wishes from the Collection List ----
-  var wishes = [].slice.call(document.querySelectorAll("[data-hc-wish]"))
+  function readWishes(doc) {
+    return [].slice.call(doc.querySelectorAll("[data-hc-wish]"))
     .map(function (n, k) {
       // Slugs made by the wishes API start with the time the wish came in
       // (wish-<time>), so sorting by them hangs the oldest first and a new
@@ -219,6 +232,8 @@
     .sort(function (a, b) {
       return a.sort < b.sort ? -1 : a.sort > b.sort ? 1 : 0;
     });
+  }
+  var wishes = readWishes(document);
 
   // Where the lights go: the first in the middle of the crown, then each next
   // one as far as it can be from all the lights already hung, so the tree
@@ -294,6 +309,19 @@
     });
   }
   drawLights();
+  // The homepage has no Collection List of its own: it reads the published
+  // messages from the card page.
+  if (HOME && !wishes.length) {
+    whenNear(function () {
+      fetch(HREF, { credentials: "same-origin" })
+        .then(function (r) { return r.text(); })
+        .then(function (html) {
+          wishes = readWishes(new DOMParser().parseFromString(html, "text/html"));
+          drawLights();
+        })
+        .catch(function () {});
+    });
+  }
   // A tap outside the tree closes an open wish.
   window.addEventListener("pointerdown", function (e) {
     if (openKey && !tree.contains(e.target)) {
