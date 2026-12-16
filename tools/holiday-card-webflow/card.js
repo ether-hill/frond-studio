@@ -77,7 +77,7 @@
       ? '<div class="hc-wishForm hc-homeCta"><h2 id="hc-wish-title" class="hc-wishTitle">Happy holidays from the Embassy</h2>' +
         '<p class="hc-wishIntro">Read our holiday message to our community, and leave a message of your own on our tree.</p>' +
         '<div class="hc-ctas"><a class="hc-wishSend" href="' + esc(HREF) + '">Read our holiday message</a>' +
-        '<a class="hc-wishGhost" href="' + esc(HREF) + '#leave-a-message">Leave a message on our tree</a></div></div>'
+        "</div></div>"
       : '<div class="hc-wishForm" id="leave-a-message"><h2 id="hc-wish-title" class="hc-wishTitle">Leave a holiday message</h2>' +
         '<p class="hc-wishIntro">Feel free to leave a holiday message, and we’ll hang it on the tree!</p>' +
         '<div class="hc-formSlot"></div></div>') +
