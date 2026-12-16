@@ -66,9 +66,9 @@
   // The homepage heading and button. On a phone they sit above the street
   // (a copy before it), on desktop beside the tree.
   var HOME_CTA =
-    '<div class="hc-wishForm hc-homeCta"><h2 id="hc-wish-title" class="hc-wishTitle">Happy holidays from the Embassy</h2>' +
-    '<p class="hc-wishIntro">Read our holiday message to our community, and leave a message of your own on our tree.</p>' +
-    '<div class="hc-ctas"><a class="hc-wishSend" href="' + esc(HREF) + '">Read our holiday message</a></div></div>';
+    '<div class="hc-wishForm hc-homeCta"><h2 id="hc-wish-title" class="hc-wishTitle">Happy Holidays from the Embassy</h2>' +
+    '<p class="hc-wishIntro">Thank you for being part of our international community this year. We wish you and your loved ones a peaceful holiday season.</p>' +
+    '<div class="hc-ctas"><a class="hc-wishSend" href="' + esc(HREF) + '">Read our holiday message and leave a reply</a></div></div>';
 
   root.innerHTML =
     '<div class="hc-wrap" data-open="' + open + '"' + (HOME ? ' data-mode="home"' + (root.dataset.reflect === "bottom" ? ' data-reflect="bottom"' : "") : "") + ">" +

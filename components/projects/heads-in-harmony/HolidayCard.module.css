@@ -888,6 +888,13 @@
 .homeCtaTop {
   display: none;
 }
+.wrap[data-mode="home"] .wishTitle {
+  line-height: 1.18;
+}
+/* 2rem under the "Click a bauble" line (which hangs 34px below the tree). */
+.wrap[data-mode="home"] .wishes {
+  padding-bottom: calc(34px + 2rem);
+}
 .ctas {
   display: flex;
   flex-wrap: wrap;
@@ -913,9 +920,6 @@
   }
   .wrap[data-mode="home"] .wishes {
     padding-top: 24px;
-  }
-  .wrap[data-mode="home"] .treeCol {
-    padding-bottom: 44px;
   }
   .wrap[data-mode="home"] .wishes .homeCta {
     display: none;

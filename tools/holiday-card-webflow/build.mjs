@@ -51,6 +51,7 @@ body{background:#13233b}.hc-wrap{--nav:96px}
 .hc-wrap .hc-text p{font-family:inherit;font-size:inherit;line-height:inherit;color:inherit;max-width:none}
 .hc-wrap button{-webkit-appearance:none;appearance:none}
 .hc-holder,#hc-card~.w-dyn-list{display:none!important}
+#hc-card[data-mode="home"][data-ready]{min-height:0!important}
 `;
 let cssMin = transformSync(css, { loader: "css", minify: true }).code;
 // The card opens one way (two quick folds), so the other openings and the
