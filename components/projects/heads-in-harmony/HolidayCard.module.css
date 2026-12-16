@@ -905,12 +905,6 @@
   align-items: center;
   text-decoration: none;
 }
-.ctas a:hover {
-  filter: brightness(1.06);
-}
-.ctas .wishGhost:hover {
-  background: rgba(241, 232, 212, 0.1);
-}
 @media (max-width: 860px) {
   .wrap[data-mode="home"] .stage {
     display: block;
