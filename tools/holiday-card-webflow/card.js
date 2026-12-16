@@ -22,6 +22,10 @@
   var MAX_FROM = 40;
   var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var OPENS = ["quick"];
+  // data-mode="home": the homepage teaser. No letter and no form: the tree
+  // with its messages, and two links to the full card (data-href).
+  var HOME = root.dataset.mode === "home";
+  var HREF = root.dataset.href || "/happy-holidays";
 
   function el(tag, cls, attrs, kids) {
     var n = document.createElement(tag);
@@ -60,16 +64,23 @@
   }
 
   root.innerHTML =
-    '<div class="hc-wrap" data-open="' + open + '">' +
-    '<section class="hc-stage" aria-label="Happy Holidays from the Embassy of the Free Mind">' +
-    '<h1 class="hc-srOnly">Happy Holidays from the Embassy of the Free Mind</h1>' +
-    '<div class="hc-pop"><article class="hc-letter"><div class="hc-text hc-flow">' + LETTER + "</div>" + panels +
-    '</article></div></section>' +
+    '<div class="hc-wrap" data-open="' + open + '"' + (HOME ? ' data-mode="home"' : "") + ">" +
+    (HOME
+      ? '<div class="hc-stage" aria-hidden="true"></div>'
+      : '<section class="hc-stage" aria-label="Happy Holidays from the Embassy of the Free Mind">' +
+        '<h1 class="hc-srOnly">Happy Holidays from the Embassy of the Free Mind</h1>' +
+        '<div class="hc-pop"><article class="hc-letter"><div class="hc-text hc-flow">' + LETTER + "</div>" + panels +
+        "</article></div></section>") +
     '<section class="hc-wishes" aria-labelledby="hc-wish-title">' +
     '<canvas class="hc-reflection" aria-hidden="true"></canvas>' +
-    '<div class="hc-wishForm"><h2 id="hc-wish-title" class="hc-wishTitle">Leave a holiday message</h2>' +
-    '<p class="hc-wishIntro">Feel free to leave a holiday message, and we’ll hang it on the tree!</p>' +
-    '<div class="hc-formSlot"></div></div>' +
+    (HOME
+      ? '<div class="hc-wishForm hc-homeCta"><h2 id="hc-wish-title" class="hc-wishTitle">Happy holidays from the Embassy</h2>' +
+        '<p class="hc-wishIntro">Read our holiday message to our community, and leave a message of your own on our tree.</p>' +
+        '<div class="hc-ctas"><a class="hc-wishSend" href="' + esc(HREF) + '">Read our holiday message</a>' +
+        '<a class="hc-wishGhost" href="' + esc(HREF) + '#leave-a-message">Leave a message on our tree</a></div></div>'
+      : '<div class="hc-wishForm" id="leave-a-message"><h2 id="hc-wish-title" class="hc-wishTitle">Leave a holiday message</h2>' +
+        '<p class="hc-wishIntro">Feel free to leave a holiday message, and we’ll hang it on the tree!</p>' +
+        '<div class="hc-formSlot"></div></div>') +
     '<div class="hc-treeCol"><div class="hc-tree" style="aspect-ratio:' + TREE_W + " / " + TREE_H + ";--tree-ar:" + TREE_W / TREE_H + '">' +
     '<img alt="" class="hc-treeImg" draggable="false" decoding="async">' +
     '<ul class="hc-lights" aria-label="Messages on the tree"></ul>' +
@@ -102,7 +113,7 @@
     var t = setTimeout(go, 3000);
     var street = load(IMG.street).then(function () { wrap.setAttribute("data-street", ""); });
     var fonts = document.fonts && document.fonts.load ? document.fonts.load('500 20px "Cormorant Garamond"').catch(function () {}) : Promise.resolve();
-    Promise.all([street, load(IMG.paper), load(IMG.sun), load(IMG.wordmark), fonts]).then(function () { clearTimeout(t); go(); });
+    Promise.all(HOME ? [street, fonts] : [street, load(IMG.paper), load(IMG.sun), load(IMG.wordmark), fonts]).then(function () { clearTimeout(t); go(); });
   })();
 
   // ---- the wishes form ----
@@ -179,7 +190,14 @@
       showForm();
     });
   }
-  showForm();
+  if (slot) showForm();
+  // From the homepage link: the form is drawn by this script, so the browser
+  // cannot jump to it on its own.
+  if (location.hash === "#leave-a-message" && slot) {
+    setTimeout(function () {
+      root.querySelector("#leave-a-message").scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 300);
+  }
 
   // ---- the tree: published wishes from the Collection List ----
   var wishes = [].slice.call(document.querySelectorAll("[data-hc-wish]"))
@@ -251,6 +269,8 @@
       li.style.setProperty("--tw", 2.4 + ((k * 7) % 11) * 0.37 + "s");
       li.style.setProperty("--tw-delay", -((k * 13) % 17) * 0.29 + "s");
       if (l.mine) li.dataset.mine = "";
+      // Baubles near the top open their message below, so it stays in view.
+      if (l.spot[1] < 0.3) li.dataset.below = "";
       if (l.spot[0] > 0.62) li.dataset.side = "left";
       else if (l.spot[0] < 0.38) li.dataset.side = "right";
       var isOpen = openKey === l.key;
@@ -504,7 +524,7 @@
         h = (w * IH) / IW;
         x = Math.max(24 * vw - w * 0.47, 100 * vw - w);
         // The quay wall hangs into this section, so the water starts below it.
-        wall = (w * 92) / IW;
+        wall = HOME ? 0 : (w * 92) / IW;
       } else if (window.innerWidth <= 980) {
         h = Math.min(vh100 * 0.4, window.innerWidth);
         w = (h * IW) / IH;

@@ -854,13 +854,64 @@
 }
 .treeCount {
   position: absolute;
-  left: 0;
+  /* Centred on the trunk and roots, which sit a little right of the image's middle. */
+  left: 11%;
   right: 0;
+  max-width: none;
   bottom: -34px;
   margin: 0;
   text-align: center;
   font-size: 14px;
   color: rgba(241, 232, 212, 0.6);
+}
+
+/* Near the top of the tree, the message opens below the bauble. */
+.light[data-below] .tag {
+  bottom: auto;
+  top: 34px;
+}
+
+/* ---- homepage teaser (data-mode="home"): the tree, its messages and two
+   links to the full card; on a phone the street sits above the tree. ---- */
+.wrap[data-mode="home"] .stage {
+  display: none;
+}
+.ctas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.ctas a {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+.ctas a:hover {
+  filter: brightness(1.06);
+}
+.ctas .wishGhost:hover {
+  background: rgba(241, 232, 212, 0.1);
+}
+@media (max-width: 860px) {
+  .wrap[data-mode="home"] .stage {
+    display: block;
+    min-height: 0;
+    height: min(40vh, 100vw);
+    padding: 0;
+  }
+  .wrap[data-mode="home"] .wishes {
+    padding-top: 24px;
+  }
+  .wrap[data-mode="home"] .treeCol {
+    padding-bottom: 44px;
+  }
+  .wrap[data-mode="home"] .homeCta {
+    order: 2;
+    text-align: center;
+  }
+  .wrap[data-mode="home"] .ctas {
+    justify-content: center;
+  }
 }
 
 /* While a message is open, the whole tree section sits above the letter and
