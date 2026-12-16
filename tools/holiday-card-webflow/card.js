@@ -63,10 +63,17 @@
       "</div>";
   }
 
+  // The homepage heading and button. On a phone they sit above the street
+  // (a copy before it), on desktop beside the tree.
+  var HOME_CTA =
+    '<div class="hc-wishForm hc-homeCta"><h2 id="hc-wish-title" class="hc-wishTitle">Happy holidays from the Embassy</h2>' +
+    '<p class="hc-wishIntro">Read our holiday message to our community, and leave a message of your own on our tree.</p>' +
+    '<div class="hc-ctas"><a class="hc-wishSend" href="' + esc(HREF) + '">Read our holiday message</a></div></div>';
+
   root.innerHTML =
     '<div class="hc-wrap" data-open="' + open + '"' + (HOME ? ' data-mode="home"' + (root.dataset.reflect === "bottom" ? ' data-reflect="bottom"' : "") : "") + ">" +
     (HOME
-      ? '<div class="hc-stage" aria-hidden="true"></div>'
+      ? HOME_CTA.replace("hc-homeCta", "hc-homeCta hc-homeCtaTop").replace(' id="hc-wish-title"', "") + '<div class="hc-stage" aria-hidden="true"></div>'
       : '<section class="hc-stage" aria-label="Happy Holidays from the Embassy of the Free Mind">' +
         '<h1 class="hc-srOnly">Happy Holidays from the Embassy of the Free Mind</h1>' +
         '<div class="hc-pop"><article class="hc-letter"><div class="hc-text hc-flow">' + LETTER + "</div>" + panels +
@@ -74,10 +81,7 @@
     '<section class="hc-wishes" aria-labelledby="hc-wish-title">' +
     '<canvas class="hc-reflection" aria-hidden="true"></canvas>' +
     (HOME
-      ? '<div class="hc-wishForm hc-homeCta"><h2 id="hc-wish-title" class="hc-wishTitle">Happy holidays from the Embassy</h2>' +
-        '<p class="hc-wishIntro">Read our holiday message to our community, and leave a message of your own on our tree.</p>' +
-        '<div class="hc-ctas"><a class="hc-wishSend" href="' + esc(HREF) + '">Read our holiday message</a>' +
-        "</div></div>"
+      ? HOME_CTA
       : '<div class="hc-wishForm" id="leave-a-message"><h2 id="hc-wish-title" class="hc-wishTitle">Leave a holiday message</h2>' +
         '<p class="hc-wishIntro">Feel free to leave a holiday message, and we’ll hang it on the tree!</p>' +
         '<div class="hc-formSlot"></div></div>') +
