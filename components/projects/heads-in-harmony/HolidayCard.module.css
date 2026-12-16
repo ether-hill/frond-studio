@@ -891,9 +891,28 @@
 .wrap[data-mode="home"] .wishTitle {
   line-height: 1.18;
 }
-/* 2rem under the "Click a bauble" line (which hangs 34px below the tree). */
+/* 2rem under the "Click a bauble" line (which hangs 34px below the tree).
+   Sides line up with the Embassy site's container (1500px, with 4rem,
+   2rem or 1rem side padding by breakpoint), so the heading starts where the
+   rest of the homepage does. */
+.wrap[data-mode="home"] {
+  --home-gut: 16px;
+}
+@media (min-width: 768px) {
+  .wrap[data-mode="home"] {
+    --home-gut: 32px;
+  }
+}
+@media (min-width: 992px) {
+  .wrap[data-mode="home"] {
+    --home-gut: max(64px, calc((100% - 1500px) / 2));
+  }
+}
 .wrap[data-mode="home"] .wishes {
   padding-bottom: calc(34px + 2rem);
+  padding-left: var(--home-gut);
+  padding-right: var(--home-gut);
+  justify-content: space-between;
 }
 .ctas {
   display: flex;
@@ -925,7 +944,7 @@
   }
   .wrap[data-mode="home"] .homeCtaTop {
     display: block;
-    padding: 48px 16px 32px;
+    padding: 48px var(--home-gut) 32px;
   }
 }
 
