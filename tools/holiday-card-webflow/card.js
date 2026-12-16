@@ -72,7 +72,8 @@
     '<div class="hc-formSlot"></div></div>' +
     '<div class="hc-treeCol"><div class="hc-tree" style="aspect-ratio:' + TREE_W + " / " + TREE_H + ";--tree-ar:" + TREE_W / TREE_H + '">' +
     '<img alt="" class="hc-treeImg" draggable="false" decoding="async">' +
-    '<ul class="hc-lights" aria-label="Messages on the tree"></ul></div>' +
+    '<ul class="hc-lights" aria-label="Messages on the tree"></ul>' +
+    '<p class="hc-treeCount" hidden>Click a bauble to read its message</p></div>' +
     '' +
     "</div></section>" +
     '<div class="hc-airLayer hc-airFront" aria-hidden="true"></div>' +
@@ -241,6 +242,7 @@
     });
     if (mine) lights.push({ key: "mine", spot: order[shown.length], text: mine, from: "", mine: true });
     list.innerHTML = "";
+    root.querySelector(".hc-treeCount").hidden = !lights.length;
     lights.forEach(function (l, k) {
       var li = el("li", "hc-light");
       li.dataset.tone = String(k % 3);

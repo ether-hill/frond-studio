@@ -536,7 +536,8 @@
 .wishes {
   position: relative;
   isolation: isolate;
-  overflow: hidden;
+  /* Visible, so an open message is never cut off by the top of the section. */
+  overflow: visible;
   display: grid;
   grid-template-columns: minmax(280px, 400px) minmax(0, 760px);
   justify-content: center;
@@ -860,6 +861,12 @@
   text-align: center;
   font-size: 14px;
   color: rgba(241, 232, 212, 0.6);
+}
+
+/* While a message is open, the whole tree section sits above the letter and
+   the snow in front, so the message is always on top. */
+.wishes:has(.light[data-open]) {
+  z-index: 10;
 }
 
 @media (max-width: 860px) {
